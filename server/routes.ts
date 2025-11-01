@@ -6199,7 +6199,7 @@ Consider:
       // Check if user is org owner or admin
       const isOrgOwner = userOrg.ownerId === userId;
       const { organizationMembers } = await import("@shared/schema");
-      const { db } = await import("../db");
+      const { db } = await import("./db");
       const { eq, and } = await import("drizzle-orm");
       
       const userRole = await db
@@ -6305,7 +6305,7 @@ Consider:
       // Check if user is org owner or admin
       const isOrgOwner = userOrg.ownerId === userId;
       const { organizationMembers } = await import("@shared/schema");
-      const { db } = await import("../db");
+      const { db } = await import("./db");
       const { eq, and } = await import("drizzle-orm");
       
       const userRole = await db
