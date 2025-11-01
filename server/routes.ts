@@ -2144,10 +2144,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           if (recommendations.length > 0 && recommendations[0].contractorId !== 'admin-intervention-required') {
             assignedContractorId = recommendations[0].contractorId;
+            const mappedPriority = triageResult.urgency === 'Critical' ? 'Urgent' : triageResult.urgency;
             await storage.updateSmartCase(smartCase.id, {
               assignedTo: assignedContractorId,
               category: triageResult.category,
-              priority: triageResult.urgency,
+              priority: mappedPriority,
               status: 'Assigned'
             });
             console.log(`🎯 Emergency case assigned to contractor: ${recommendations[0].contractorName} (${recommendations[0].matchScore}% match)`);
@@ -4438,6 +4439,119 @@ Respond with valid JSON: {"tldr": "summary", "bullets": ["facts"], "actions": [{
     }
   });
 
+  // Check time slot conflicts for contractor
+  app.post('/api/contractors/:id/check-conflicts', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const org = await storage.getUserOrganization(userId);
+      if (!org) return res.status(404).json({ message: "Organization not found" });
+
+      const contractor = await storage.getContractor(req.params.id);
+      if (!contractor) return res.status(404).json({ message: "Contractor not found" });
+      if (contractor.orgId !== org.id) return res.status(403).json({ message: "Access denied" });
+
+      const { startTime, endTime } = req.body;
+      if (!startTime || !endTime) {
+        return res.status(400).json({ message: "startTime and endTime are required" });
+      }
+
+      const start = new Date(startTime);
+      const end = new Date(endTime);
+
+      // Check appointments
+      const appointments = await storage.getContractorAppointments(contractor.id);
+      const appointmentConflicts = appointments.filter((apt: any) => {
+        if (apt.status !== 'scheduled' && apt.status !== 'in_progress' && apt.status !== 'confirmed') {
+          return false;
+        }
+        const aptStart = new Date(apt.scheduledStartAt);
+        const aptEnd = new Date(apt.scheduledEndAt);
+        return start < aptEnd && aptStart < end;
+      });
+
+      // Check scheduled cases (check both assignedContractorId and assignedTo for compatibility)
+      const allCases = await storage.getSmartCases(org.id);
+      const contractorCases = allCases.filter((c: any) => 
+        c.assignedContractorId === contractor.id || c.assignedTo === contractor.id
+      );
+      const caseConflicts = contractorCases.filter((c: any) => {
+        if (!c.scheduledStartAt || !c.scheduledEndAt) return false;
+        const caseStart = new Date(c.scheduledStartAt);
+        const caseEnd = new Date(c.scheduledEndAt);
+        return start < caseEnd && caseStart < end;
+      });
+
+      const hasConflict = appointmentConflicts.length > 0 || caseConflicts.length > 0;
+
+      res.json({
+        hasConflict,
+        conflicts: {
+          appointments: appointmentConflicts,
+          cases: caseConflicts
+        }
+      });
+    } catch (error) {
+      console.error("Error checking contractor conflicts:", error);
+      res.status(500).json({ message: "Failed to check conflicts", error: (error as Error).message });
+    }
+  });
+
+  // Get smart time suggestions for a case
+  app.post('/api/cases/:caseId/suggest-times', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const org = await storage.getUserOrganization(userId);
+      if (!org) return res.status(404).json({ message: "Organization not found" });
+
+      const smartCase = await storage.getSmartCase(req.params.caseId);
+      if (!smartCase) return res.status(404).json({ message: "Case not found" });
+      if (smartCase.orgId !== org.id) return res.status(403).json({ message: "Access denied" });
+
+      const { contractorId, durationMinutes } = req.body;
+      if (!contractorId) {
+        return res.status(400).json({ message: "contractorId is required" });
+      }
+
+      const contractor = await storage.getContractor(contractorId);
+      if (!contractor) return res.status(404).json({ message: "Contractor not found" });
+
+      const duration = durationMinutes || smartCase.aiSuggestedDurationMinutes || 120; // Default 2 hours
+
+      // Determine urgency-based time window
+      const now = new Date();
+      let suggestedTime: Date;
+      
+      if (smartCase.priority === 'Urgent' || smartCase.category?.toLowerCase().includes('emergency')) {
+        // Emergency: Suggest next available slot (within 4 hours)
+        suggestedTime = new Date(now.getTime() + 1 * 60 * 60 * 1000); // 1 hour from now
+      } else if (smartCase.priority === 'High') {
+        // High priority: Within 24 hours
+        suggestedTime = new Date(now.getTime() + 8 * 60 * 60 * 1000); // 8 hours from now (next business day)
+      } else {
+        // Normal: Within 2-3 business days
+        suggestedTime = new Date(now.getTime() + 48 * 60 * 60 * 1000); // 2 days from now
+      }
+
+      // Round to next hour
+      suggestedTime.setMinutes(0, 0, 0);
+
+      const suggestedEnd = new Date(suggestedTime.getTime() + duration * 60 * 1000);
+
+      res.json({
+        suggestedStartTime: suggestedTime.toISOString(),
+        suggestedEndTime: suggestedEnd.toISOString(),
+        durationMinutes: duration,
+        urgencyReason: smartCase.priority === 'Urgent' ? 'Emergency - immediate response needed' : 
+                       smartCase.priority === 'High' ? 'High priority - respond within 24 hours' :
+                       'Normal priority - schedule within 2-3 business days',
+        priority: smartCase.priority
+      });
+    } catch (error) {
+      console.error("Error generating time suggestions:", error);
+      res.status(500).json({ message: "Failed to generate suggestions", error: (error as Error).message });
+    }
+  });
+
   // Get appointments for org
   app.get('/api/appointments', isAuthenticated, async (req: any, res) => {
     try {
@@ -5929,8 +6043,8 @@ Consider:
       if (smartCase.reporterUserId) {
         const tenantUser = await storage.getUser(smartCase.reporterUserId);
         
-        // Get all appointments for this tenant
-        const allAppointments = await storage.listAppointments();
+        // Get all appointments for this org
+        const allAppointments = await storage.getAppointments(smartCase.orgId);
         const tenantAppointments = allAppointments.filter((apt: any) => {
           // Filter to only this tenant's appointments that are scheduled or in progress
           return apt.tenantUserId === tenantUser?.id && 

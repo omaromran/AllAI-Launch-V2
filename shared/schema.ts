@@ -339,6 +339,7 @@ export const smartCases = pgTable("smart_cases", {
   scheduledStartAt: timestamp("scheduled_start_at"),
   scheduledEndAt: timestamp("scheduled_end_at"),
   estimatedDuration: varchar("estimated_duration"),
+  schedulingNotes: text("scheduling_notes"), // Notes from contractor or tenant about scheduling
   // AI time suggestion fields
   aiSuggestedTime: timestamp("ai_suggested_time"),
   aiSuggestedDurationMinutes: integer("ai_suggested_duration_minutes"),
