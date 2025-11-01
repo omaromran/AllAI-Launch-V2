@@ -8,8 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Calendar } from "@/components/ui/calendar";
 import { AlertCircle, Calendar as CalendarIcon, Clock, CheckCircle2, AlertTriangle } from "lucide-react";
-import { format, addMinutes, parseISO, isSameDay } from "date-fns";
+import { format, addMinutes, parseISO, isSameDay, startOfDay } from "date-fns";
 import { Textarea } from "@/components/ui/textarea";
+import { DayContentProps } from "react-day-picker";
 
 const TIME_OPTIONS = Array.from({ length: 48 }, (_, i) => {
   const hour = Math.floor(i / 2);
@@ -141,6 +142,31 @@ export default function CaseTimePicker({
       })
     : [];
 
+  // Get all days with appointments for visual indicators
+  const daysWithAppointments = new Set(
+    appointments.map((apt: any) => {
+      const aptDate = parseISO(apt.scheduledStartAt);
+      return format(aptDate, 'yyyy-MM-dd');
+    })
+  );
+
+  // Custom day content to show indicators
+  const renderDay = (day: Date) => {
+    const dateKey = format(day, 'yyyy-MM-dd');
+    const hasAppointments = daysWithAppointments.has(dateKey);
+    
+    return (
+      <div className="relative w-full h-full flex items-center justify-center">
+        <span>{format(day, 'd')}</span>
+        {hasAppointments && (
+          <div className="absolute bottom-1 left-1/2 transform -translate-x-1/2 flex gap-0.5">
+            <div className="w-1 h-1 rounded-full bg-blue-500"></div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const handleSubmit = () => {
     if (!selectedDate || !selectedTime) {
       toast({
@@ -213,6 +239,9 @@ export default function CaseTimePicker({
             disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
             className="rounded-md border"
             data-testid="calendar-date-picker"
+            components={{
+              DayContent: ({ date }) => renderDay(date)
+            }}
           />
         </div>
 
