@@ -1072,7 +1072,7 @@ export const appointmentProposals = pgTable("appointment_proposals", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   caseId: varchar("case_id").notNull().references(() => smartCases.id),
   contractorId: varchar("contractor_id").notNull().references(() => vendors.id),
-  status: varchar("status").notNull().default("pending"), // pending, accepted, declined, countered, expired
+  status: varchar("status").notNull().default("pending"), // pending, pending_approval, approved, denied, accepted, declined, countered, expired
   estimatedCost: decimal("estimated_cost", { precision: 10, scale: 2 }),
   estimatedDurationMinutes: integer("estimated_duration_minutes"),
   notes: text("notes"),
@@ -1083,6 +1083,11 @@ export const appointmentProposals = pgTable("appointment_proposals", {
   // Auto-approval result
   autoApproved: boolean("auto_approved").default(false),
   autoApprovalReason: text("auto_approval_reason"),
+  
+  // Admin approval tracking (for high-cost proposals in hands-off mode)
+  adminApprovedBy: varchar("admin_approved_by").references(() => users.id),
+  adminApprovedAt: timestamp("admin_approved_at"),
+  adminDenialReason: text("admin_denial_reason"),
   
   expiresAt: timestamp("expires_at"), // Proposals expire after 48 hours
   createdAt: timestamp("created_at").defaultNow(),
