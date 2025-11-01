@@ -1,0 +1,35 @@
+This is an exciting and ambitious feature! I can see why you're drawn to this - the drag-and-drop visual scheduling with color-coded teams would be a game-changer for contractors. Let me ask some critical questions to understand the scope and challenges:
+
+Understanding Current System
+Existing Scheduling: I see you already have appointments and contractorAvailability in your schema. How does your current AI scheduling work? Does it auto-suggest appointments based on contractor availability and smart case priority?
+
+Smart Cases Integration: Would these calendar jobs be linked to existing Smart Cases (maintenance requests), or are these separate contractor jobs/tasks that may not always be property-related?
+
+Teams/Crews: How are contractor teams organized in your current system? Do you have crew assignments, or is each contractor independent? The screenshots show jobs assigned to specific people (Jon Mann, Michelle Merz, etc.)
+
+Technical Concerns
+AI Conflict Resolution: When someone manually moves a job that the AI had scheduled, what should happen?
+
+Should AI respect manual overrides completely?
+Should it flag conflicts/warnings?
+Should it try to re-optimize around the manual changes?
+Notification Scope: When a job is rescheduled, who needs to be notified?
+
+The assigned contractor/team?
+The property tenant (if applicable)?
+The admin/supervisor?
+Does this use your existing WebSocket notification system or need SMS/email too?
+Data Model: Would you need:
+
+New "team" or "crew" entities?
+Job status tracking (scheduled, in-progress, needs-supervisor-review)?
+Urgency levels for unscheduled work?
+Multi-day job support (jobs spanning multiple days)?
+User Permissions: Who can drag/reschedule?
+
+Only supervisors/admins?
+Individual contractors for their own jobs?
+Everyone?
+Scope Questions
+Phase 1 vs. Full Vision: Should we start with a simpler version first (manual scheduling without AI integration), then layer in AI sync later? Or tackle it all at once?
+What's your biggest worry about the notification system specifically - is it the volume of notifications, ensuring they're reliable, or something else?
