@@ -273,6 +273,12 @@ export default function ContractorDashboard() {
   const [aiGuidance, setAiGuidance] = useState<any>(null);
   const [loadingGuidance, setLoadingGuidance] = useState(false);
 
+  // Fetch contractor profile to get contractor ID
+  const { data: contractor } = useQuery<any>({
+    queryKey: ['/api/contractors/me'],
+    enabled: !!user
+  });
+
   const { data: assignedCases = [], isLoading: casesLoading } = useQuery<ContractorCase[]>({
     queryKey: ['/api/contractor/cases'],
     enabled: !!user
@@ -854,10 +860,10 @@ export default function ContractorDashboard() {
               />
             </div>
 
-            {proposingCase && user && (
+            {proposingCase && contractor && (
               <CaseTimePicker
                 caseId={proposingCase.id}
-                contractorId={user.id}
+                contractorId={contractor.id}
                 estimatedDurationMinutes={aiGuidance?.duration?.estimatedMinutes || 120}
                 priority={proposingCase.priority}
                 onScheduled={(slot) => setProposedSlot(slot)}

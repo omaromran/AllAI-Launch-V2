@@ -70,13 +70,15 @@ export default function CaseTimePicker({
 
   // Fetch smart time suggestions
   const { data: suggestion, isLoading: suggestionLoading } = useQuery<SmartSuggestion>({
-    queryKey: ["/api/cases", caseId, "suggest-times"],
+    queryKey: ["/api/cases", caseId, "suggest-times", contractorId],
     queryFn: async () => {
+      if (!contractorId) return null;
       return await apiRequest("POST", `/api/cases/${caseId}/suggest-times`, {
         contractorId,
         durationMinutes: estimatedDurationMinutes
       });
-    }
+    },
+    enabled: !!contractorId
   });
 
   // Fetch contractor's appointments
