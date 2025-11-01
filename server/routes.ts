@@ -2051,7 +2051,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`📎 Attached ${mediaUrls.length} media file(s) to case ${smartCase.id}`);
       }
 
-      // Step 1 Notification: Notify admin AND contractor immediately (per approval settings table)
+      // Step 1 Notification: Check emergency status for hands-off mode
       const { notificationService } = await import('./notificationService');
       const policies = await storage.getApprovalPolicies(org.id);
       const adminPolicy = policies.find(p => p.isActive);
@@ -2059,18 +2059,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const isEmergency = smartCase.priority === 'Emergency' || smartCase.priority === 'Urgent';
       
-      console.log(`📧 Step 1: Notifying admin about new case "${smartCase.title}" (mode: ${involvementMode}, priority: ${smartCase.priority})`);
+      console.log(`📧 Step 1: New case "${smartCase.title}" (mode: ${involvementMode}, priority: ${smartCase.priority}, emergency: ${isEmergency})`);
       
-      // Always notify admin at Step 1 (per approval settings table - all three modes show checkmarks)
-      await notificationService.notifyAdmins({
-        message: `New maintenance request from tenant: ${smartCase.title}`,
-        type: 'case_created',
-        title: isEmergency ? '🚨 Emergency Maintenance Request' : 'New Maintenance Request',
-        subject: isEmergency ? 'EMERGENCY: Maintenance Request Received' : 'New Maintenance Request Received',
-        caseId: smartCase.id,
-        caseNumber: smartCase.id,
-        priority: smartCase.priority || 'Medium'
-      }, org.id);
+      // Hands-off mode: Only notify admin if Emergency
+      // Balanced/Hands-on: Always notify admin
+      const shouldNotifyAdmin = involvementMode !== 'hands-off' || isEmergency;
+      
+      if (shouldNotifyAdmin) {
+        console.log(`📧 Step 1: Notifying admin`);
+        await notificationService.notifyAdmins({
+          message: `New maintenance request from tenant: ${smartCase.title}`,
+          type: 'case_created',
+          title: isEmergency ? '🚨 Emergency Maintenance Request' : 'New Maintenance Request',
+          subject: isEmergency ? 'EMERGENCY: Maintenance Request Received' : 'New Maintenance Request Received',
+          caseId: smartCase.id,
+          caseNumber: smartCase.id,
+          priority: smartCase.priority || 'Medium'
+        }, org.id);
+      } else {
+        console.log(`⏭️ Step 1: Skipping admin notification (hands-off mode, non-emergency)`);
+      }
 
       // If creator has user account (tenant), notify them their request was received
       const creator = await storage.getUser(userId);
@@ -2207,19 +2215,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (isStartingWork) {
           console.log(`📧 Step 3: Contractor started work on "${smartCase.title}" (mode: ${involvementMode})`);
           
-          // Step 3: Notify contractor (all modes per table)
-          if (smartCase.assignedTo) {
-            await notificationService.notifyContractor({
-              message: `You have started work on case: ${smartCase.title}`,
-              type: 'work_started',
-              title: 'Work Started',
-              caseId: smartCase.id,
-              orgId: smartCase.orgId
-            }, smartCase.assignedTo, smartCase.orgId);
-          }
+          // Step 3 notification logic (no cost revision):
+          // Hands-off: Only notify Tenant
+          // Balanced/Hands-on: Notify Tenant + Admin
           
-          // Step 3: Notify admin only if NOT hands-off (per table)
-          if (involvementMode !== 'hands-off') {
+          if (involvementMode === 'hands-off') {
+            // Hands-off mode: Only notify tenant
+            console.log(`📧 Step 3: Notifying tenant only (hands-off mode)`);
+            if (smartCase.reporterUserId) {
+              const reporterUser = await storage.getUser(smartCase.reporterUserId);
+              if (reporterUser?.email) {
+                await notificationService.notifyTenant({
+                  message: `The contractor has started work on your maintenance request "${smartCase.title}".`,
+                  type: 'work_started',
+                  title: 'Work Started',
+                  subject: 'Contractor Started Work',
+                  caseId: smartCase.id,
+                  orgId: smartCase.orgId
+                }, reporterUser.email, smartCase.reporterUserId, smartCase.orgId);
+              }
+            }
+          } else {
+            // Balanced/Hands-on: Notify tenant and admin
+            console.log(`📧 Step 3: Notifying tenant and admin (${involvementMode} mode)`);
+            
+            // Notify tenant
+            if (smartCase.reporterUserId) {
+              const reporterUser = await storage.getUser(smartCase.reporterUserId);
+              if (reporterUser?.email) {
+                await notificationService.notifyTenant({
+                  message: `The contractor has started work on your maintenance request "${smartCase.title}".`,
+                  type: 'work_started',
+                  title: 'Work Started',
+                  subject: 'Contractor Started Work',
+                  caseId: smartCase.id,
+                  orgId: smartCase.orgId
+                }, reporterUser.email, smartCase.reporterUserId, smartCase.orgId);
+              }
+            }
+            
+            // Notify admin
             await notificationService.notifyAdmins({
               message: `Contractor has started work on case: ${smartCase.title}`,
               type: 'work_started',
@@ -2229,8 +2264,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
               orgId: smartCase.orgId
             }, smartCase.orgId);
           }
-          
-          // Step 3: DO NOT notify tenant (per table - no checkmark for tenant)
         } 
         else if (isCompleted) {
           console.log(`📧 Step 4: Work completed on "${smartCase.title}"`);
@@ -5858,50 +5891,90 @@ Consider:
         status: 'In Review'
       });
 
-      // Notify admin and tenant that proposals are ready
+      // Step 2 Notification: Contractor submitted proposal with cost estimate
       const { notificationService } = await import('./notificationService');
       
       // Get approval policy to customize notification messages
       const policies = await storage.getApprovalPolicies(smartCase.orgId);
       const approvalPolicy = policies.find(p => p.isActive) || policies[0];
       const involvementMode = approvalPolicy?.involvementMode || 'hands-on';
+      const costThreshold = approvalPolicy?.requireApprovalOver ? parseFloat(String(approvalPolicy.requireApprovalOver)) : 1000;
+      const cost = estimatedCost ? parseFloat(String(estimatedCost)) : 0;
       
-      console.log(`📋 Approval policy: ${JSON.stringify({ policies: policies.length, active: !!approvalPolicy, involvementMode })}`);
-      console.log(`📋 Case details: reporterUserId="${smartCase.reporterUserId}", caseId="${smartCase.id}"`);
+      console.log(`📧 Step 2: Proposal submitted (cost: $${cost}, threshold: $${costThreshold}, mode: ${involvementMode})`);
       
-      // Customize messages based on involvement mode
+      // Step 2 notification logic based on approval table:
+      // Hands-off mode:
+      //   - If cost < threshold: Only notify Tenant
+      //   - If cost >= threshold: Only notify Admin (for approval)
+      // Balanced/Hands-on mode:
+      //   - Always notify both Tenant and Admin
+      
       const isHandsOff = involvementMode === 'hands-off';
-      const requiresReview = involvementMode === 'hands-on' || involvementMode === 'balanced';
+      const exceedsThreshold = cost >= costThreshold;
       
-      console.log(`🔔 Notification plan: isHandsOff=${isHandsOff}, will notify tenant=${!!smartCase.reporterUserId}, will notify admin=${!isHandsOff}`);
-      
-      // Always notify tenant to select time slot
-      if (smartCase.reporterUserId) {
-        const reporterUser = await storage.getUser(smartCase.reporterUserId);
-        const tenantEmail = reporterUser?.email || '';
-        await notificationService.notifyTenant(
-          {
-            message: `Contractor ${contractor.name} has proposed 3 time slots for your maintenance request: ${smartCase.title}. Please select your preferred time.`,
-            type: 'case_scheduled',
-            subject: 'Action Required: Select Appointment Time',
-            title: 'Choose Your Appointment',
+      if (isHandsOff) {
+        if (exceedsThreshold) {
+          // High cost - notify admin for approval
+          console.log(`📧 Step 2: Notifying admin only (cost $${cost} >= threshold $${costThreshold})`);
+          await notificationService.notifyAdmins({
+            message: `APPROVAL REQUIRED - Contractor ${contractor.name} submitted a proposal for case: ${smartCase.title}. Cost: $${cost} (exceeds threshold of $${costThreshold}). Review and approve/decline.`,
+            type: 'proposal_submitted',
+            subject: `APPROVAL REQUIRED: High Cost Proposal ($${cost})`,
+            title: '💰 High Cost Proposal',
             caseId: smartCase.id,
             orgId: smartCase.orgId
-          },
-          tenantEmail,
-          smartCase.reporterUserId,
-          smartCase.orgId
-        );
-        console.log(`✅ Tenant notified about proposal for case ${smartCase.id}`);
-      }
-      
-      // Only notify admin in hands-on/balanced mode (not in hands-off)
-      if (!isHandsOff) {
+          }, smartCase.orgId);
+        } else {
+          // Low cost - notify tenant to select time
+          console.log(`📧 Step 2: Notifying tenant only (cost $${cost} < threshold $${costThreshold})`);
+          if (smartCase.reporterUserId) {
+            const reporterUser = await storage.getUser(smartCase.reporterUserId);
+            const tenantEmail = reporterUser?.email || '';
+            await notificationService.notifyTenant(
+              {
+                message: `Contractor ${contractor.name} has proposed 3 time slots for your maintenance request: ${smartCase.title}. Cost: $${cost}. Please select your preferred time.`,
+                type: 'proposal_submitted',
+                subject: 'Action Required: Select Appointment Time',
+                title: 'Choose Your Appointment',
+                caseId: smartCase.id,
+                orgId: smartCase.orgId
+              },
+              tenantEmail,
+              smartCase.reporterUserId,
+              smartCase.orgId
+            );
+          }
+        }
+      } else {
+        // Balanced/Hands-on mode: notify both tenant and admin
+        console.log(`📧 Step 2: Notifying both tenant and admin (${involvementMode} mode)`);
+        
+        // Notify tenant
+        if (smartCase.reporterUserId) {
+          const reporterUser = await storage.getUser(smartCase.reporterUserId);
+          const tenantEmail = reporterUser?.email || '';
+          await notificationService.notifyTenant(
+            {
+              message: `Contractor ${contractor.name} has proposed 3 time slots for your maintenance request: ${smartCase.title}. Cost: $${cost}. Please select your preferred time.`,
+              type: 'proposal_submitted',
+              subject: 'Action Required: Select Appointment Time',
+              title: 'Choose Your Appointment',
+              caseId: smartCase.id,
+              orgId: smartCase.orgId
+            },
+            tenantEmail,
+            smartCase.reporterUserId,
+            smartCase.orgId
+          );
+        }
+        
+        // Notify admin
         await notificationService.notifyAdmins({
-          message: `Action Required - Contractor ${contractor.name} submitted a proposal for case: ${smartCase.title} - $${estimatedCost || 'TBD'}, ${durationMinutes}min`,
-          type: 'case_scheduled',
-          subject: 'Action Required: Review Proposal',
-          title: 'New Proposal - Review Needed',
+          message: `Contractor ${contractor.name} submitted a proposal for case: ${smartCase.title}. Cost: $${cost}, Duration: ${durationMinutes}min`,
+          type: 'proposal_submitted',
+          subject: 'New Proposal Submitted',
+          title: 'New Proposal',
           caseId: smartCase.id,
           orgId: smartCase.orgId
         }, smartCase.orgId);
