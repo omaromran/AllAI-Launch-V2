@@ -5825,6 +5825,17 @@ Consider:
       const slot3End = new Date(slot3Start);
       slot3End.setMinutes(slot3End.getMinutes() + durationMinutes);
 
+      // Get approval policy to determine if this proposal needs admin approval
+      const policies = await storage.getApprovalPolicies(smartCase.orgId);
+      const approvalPolicy = policies.find(p => p.isActive) || policies[0];
+      const involvementMode = approvalPolicy?.involvementMode || 'hands-on';
+      const costThreshold = approvalPolicy?.requireApprovalOver ? parseFloat(String(approvalPolicy.requireApprovalOver)) : 1000;
+      const cost = estimatedCost ? parseFloat(String(estimatedCost)) : 0;
+      
+      // Determine proposal status based on involvement mode and cost
+      const needsAdminApproval = involvementMode === 'hands-off' && cost >= costThreshold;
+      const initialStatus = needsAdminApproval ? 'pending_approval' : 'pending';
+
       // Create the proposal
       const { insertAppointmentProposalSchema } = await import("@shared/schema");
       const proposalData = insertAppointmentProposalSchema.parse({
@@ -5833,7 +5844,7 @@ Consider:
         estimatedCost: estimatedCost || null,
         estimatedDurationMinutes: durationMinutes,
         notes: notes || null,
-        status: 'pending'
+        status: initialStatus
       });
 
       const proposal = await storage.createAppointmentProposal(proposalData);
@@ -5893,13 +5904,6 @@ Consider:
 
       // Step 2 Notification: Contractor submitted proposal with cost estimate
       const { notificationService } = await import('./notificationService');
-      
-      // Get approval policy to customize notification messages
-      const policies = await storage.getApprovalPolicies(smartCase.orgId);
-      const approvalPolicy = policies.find(p => p.isActive) || policies[0];
-      const involvementMode = approvalPolicy?.involvementMode || 'hands-on';
-      const costThreshold = approvalPolicy?.requireApprovalOver ? parseFloat(String(approvalPolicy.requireApprovalOver)) : 1000;
-      const cost = estimatedCost ? parseFloat(String(estimatedCost)) : 0;
       
       console.log(`📧 Step 2: Proposal submitted (cost: $${cost}, threshold: $${costThreshold}, mode: ${involvementMode})`);
       
@@ -6167,6 +6171,166 @@ Consider:
     } catch (error) {
       console.error("Error selecting proposal slot:", error);
       res.status(500).json({ message: "Failed to select slot" });
+    }
+  });
+
+  // Admin approves a high-cost proposal (hands-off mode)
+  app.post('/api/proposals/:proposalId/approve', isAuthenticated, async (req: any, res) => {
+    try {
+      const proposalId = req.params.proposalId;
+      const userId = req.user.claims.sub;
+      
+      const proposal = await storage.getAppointmentProposal(proposalId);
+      if (!proposal) {
+        return res.status(404).json({ message: "Proposal not found" });
+      }
+
+      const smartCase = await storage.getSmartCase(proposal.caseId);
+      if (!smartCase) {
+        return res.status(404).json({ message: "Case not found" });
+      }
+
+      // Authorization: Verify user is an admin/owner in the org
+      const userOrg = await storage.getUserOrganization(userId);
+      if (!userOrg || smartCase.orgId !== userOrg.id) {
+        return res.status(403).json({ message: "Unauthorized to approve this proposal" });
+      }
+
+      const isOrgOwner = userOrg.ownerId === userId;
+      const orgMember = await storage.getOrganizationMember(userId, userOrg.id);
+      const isAdmin = orgMember?.role === 'admin';
+      
+      if (!isOrgOwner && !isAdmin) {
+        return res.status(403).json({ message: "Only organization admins can approve proposals" });
+      }
+
+      // Verify proposal is in pending_approval status
+      if (proposal.status !== 'pending_approval') {
+        return res.status(400).json({ message: "This proposal is not awaiting approval" });
+      }
+
+      // Update proposal status to 'pending' (tenant will now select a slot)
+      await storage.updateAppointmentProposal(proposalId, {
+        status: 'pending',
+        adminApprovedBy: userId,
+        adminApprovedAt: new Date()
+      });
+
+      // Update case status back to 'In Review' for tenant action
+      await storage.updateSmartCase(smartCase.id, {
+        status: 'In Review'
+      });
+
+      // Notify tenant that they can now select a time slot
+      const { notificationService } = await import('./notificationService');
+      if (smartCase.reporterUserId) {
+        const reporterUser = await storage.getUser(smartCase.reporterUserId);
+        const tenantEmail = reporterUser?.email || '';
+        const contractor = await storage.getContractor(proposal.contractorId);
+        const cost = proposal.estimatedCost ? parseFloat(String(proposal.estimatedCost)) : 0;
+        
+        await notificationService.notifyTenant(
+          {
+            message: `Good news! Your maintenance request "${smartCase.title}" has been approved. Contractor ${contractor?.name || 'Unknown'} proposed 3 time slots (Cost: $${cost}). Please select your preferred appointment time.`,
+            type: 'proposal_approved',
+            subject: 'Proposal Approved - Select Your Time',
+            title: '✅ Proposal Approved',
+            caseId: smartCase.id,
+            orgId: smartCase.orgId
+          },
+          tenantEmail,
+          smartCase.reporterUserId,
+          smartCase.orgId
+        );
+      }
+
+      // Notify contractor that proposal was approved
+      await notificationService.notifyContractor({
+        message: `Your proposal for "${smartCase.title}" has been approved by the property owner. Waiting for tenant to select a time slot.`,
+        type: 'proposal_approved',
+        title: 'Proposal Approved',
+        subject: 'Your Proposal Has Been Approved',
+        caseId: smartCase.id,
+        orgId: smartCase.orgId
+      }, proposal.contractorId, smartCase.orgId);
+
+      res.json({ 
+        success: true, 
+        message: "Proposal approved successfully. Tenant will be notified to select a time slot."
+      });
+    } catch (error) {
+      console.error("Error approving proposal:", error);
+      res.status(500).json({ message: "Failed to approve proposal" });
+    }
+  });
+
+  // Admin denies a high-cost proposal (hands-off mode)
+  app.post('/api/proposals/:proposalId/deny', isAuthenticated, async (req: any, res) => {
+    try {
+      const proposalId = req.params.proposalId;
+      const userId = req.user.claims.sub;
+      const { reason } = req.body;
+      
+      const proposal = await storage.getAppointmentProposal(proposalId);
+      if (!proposal) {
+        return res.status(404).json({ message: "Proposal not found" });
+      }
+
+      const smartCase = await storage.getSmartCase(proposal.caseId);
+      if (!smartCase) {
+        return res.status(404).json({ message: "Case not found" });
+      }
+
+      // Authorization: Verify user is an admin/owner in the org
+      const userOrg = await storage.getUserOrganization(userId);
+      if (!userOrg || smartCase.orgId !== userOrg.id) {
+        return res.status(403).json({ message: "Unauthorized to deny this proposal" });
+      }
+
+      const isOrgOwner = userOrg.ownerId === userId;
+      const orgMember = await storage.getOrganizationMember(userId, userOrg.id);
+      const isAdmin = orgMember?.role === 'admin';
+      
+      if (!isOrgOwner && !isAdmin) {
+        return res.status(403).json({ message: "Only organization admins can deny proposals" });
+      }
+
+      // Verify proposal is in pending_approval status
+      if (proposal.status !== 'pending_approval') {
+        return res.status(400).json({ message: "This proposal is not awaiting approval" });
+      }
+
+      // Update proposal status to 'denied'
+      await storage.updateAppointmentProposal(proposalId, {
+        status: 'denied',
+        adminDenialReason: reason || 'Cost exceeds acceptable threshold'
+      });
+
+      // Reset case back to 'Assigned' so contractor can submit a new proposal
+      await storage.updateSmartCase(smartCase.id, {
+        status: 'Assigned'
+      });
+
+      // Notify contractor that their proposal was denied
+      const { notificationService } = await import('./notificationService');
+      const contractor = await storage.getContractor(proposal.contractorId);
+      
+      await notificationService.notifyContractor({
+        message: `Your proposal for "${smartCase.title}" has been denied by the property owner. Reason: ${reason || 'Cost exceeds acceptable threshold'}. Please submit a new proposal with adjusted cost.`,
+        type: 'proposal_denied',
+        title: 'Proposal Denied',
+        subject: 'Proposal Denied - Resubmit Required',
+        caseId: smartCase.id,
+        orgId: smartCase.orgId
+      }, proposal.contractorId, smartCase.orgId);
+
+      res.json({ 
+        success: true, 
+        message: "Proposal denied. Contractor will be notified to submit a new proposal."
+      });
+    } catch (error) {
+      console.error("Error denying proposal:", error);
+      res.status(500).json({ message: "Failed to deny proposal" });
     }
   });
 
