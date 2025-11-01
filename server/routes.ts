@@ -2092,6 +2092,71 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }, creator.email, userId, org.id);
       }
 
+      // For emergency cases, do AI triage and assignment FIRST to notify the RIGHT contractor
+      let assignedContractorId: string | null = null;
+      if (isEmergency) {
+        console.log(`🚨 Emergency case - running AI triage immediately to assign correct contractor`);
+        try {
+          const { aiTriageService } = await import('./aiTriage');
+          const triageResult = await aiTriageService.analyzeMaintenanceRequest({
+            title: smartCase.title,
+            description: smartCase.description || '',
+            category: smartCase.category || undefined,
+            priority: smartCase.priority || undefined,
+            propertyId: smartCase.propertyId || undefined,
+            unitId: smartCase.unitId || undefined,
+            orgId: smartCase.orgId
+          });
+          
+          const { aiCoordinatorService } = await import('./aiCoordinator');
+          const vendors = await storage.getVendors(org.id);
+          
+          const availableContractors = vendors
+            .filter(v => v.isActiveContractor)
+            .map(v => ({
+              id: v.id,
+              name: v.name,
+              category: v.category || undefined,
+              specializations: v.specializations || [],
+              availabilityPattern: v.availabilityPattern || 'weekdays_9to5',
+              responseTimeHours: v.responseTimeHours || 24,
+              estimatedHourlyRate: v.estimatedHourlyRate ? Number(v.estimatedHourlyRate) : undefined,
+              rating: v.rating ? Number(v.rating) : undefined,
+              maxJobsPerDay: v.maxJobsPerDay || 3,
+              currentWorkload: 0,
+              emergencyAvailable: v.emergencyAvailable || false,
+              isActiveContractor: true
+            }));
+          
+          const recommendations = await aiCoordinatorService.findOptimalContractor({
+            caseData: {
+              id: smartCase.id,
+              category: triageResult.category,
+              priority: triageResult.urgency,
+              description: smartCase.description || smartCase.title,
+              urgency: triageResult.urgency,
+              estimatedDuration: triageResult.estimatedDuration,
+              safetyRisk: triageResult.safetyRisk,
+              contractorType: triageResult.contractorType
+            },
+            availableContractors
+          });
+
+          if (recommendations.length > 0 && recommendations[0].contractorId !== 'admin-intervention-required') {
+            assignedContractorId = recommendations[0].contractorId;
+            await storage.updateSmartCase(smartCase.id, {
+              assignedTo: assignedContractorId,
+              category: triageResult.category,
+              priority: triageResult.urgency,
+              status: 'Assigned'
+            });
+            console.log(`🎯 Emergency case assigned to contractor: ${recommendations[0].contractorName} (${recommendations[0].matchScore}% match)`);
+          }
+        } catch (error) {
+          console.error('❌ Emergency AI triage failed:', error);
+        }
+      }
+
       // Step 1: Notify contractors based on mode and emergency status
       // Per matrix:
       // - Hands-off: Always notify contractor (emergency or not)
@@ -2106,8 +2171,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         console.log(`📧 Step 1: Notifying contractors (mode: ${involvementMode}, emergency: ${isEmergency})`);
         
-        // If case already has an assigned contractor, notify them
-        if (smartCase.assignedTo) {
+        // If case has an assigned contractor (from emergency triage or manual assignment), notify them
+        const contractorToNotify = assignedContractorId || smartCase.assignedTo;
+        if (contractorToNotify) {
+          console.log(`📧 Step 1: Notifying assigned contractor ${contractorToNotify}`);
           await notificationService.notifyContractor({
             message: `${urgencyPrefix}New ${smartCase.priority} priority maintenance request: ${smartCase.title}. Please respond${isEmergency ? ' immediately' : ''}.`,
             type: isEmergency ? 'emergency_case_assigned' : 'case_assigned',
@@ -2115,20 +2182,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
             subject: urgencySubject,
             caseId: smartCase.id,
             orgId: smartCase.orgId
-          }, smartCase.assignedTo, smartCase.orgId);
-        } else {
-          // No contractor assigned yet - notify available contractors
+          }, contractorToNotify, smartCase.orgId);
+        } else if (!isEmergency) {
+          // Non-emergency without assignment - notify available contractors (will be assigned by background AI)
           const vendors = await storage.getVendors(org.id);
-          const availableContractors = isEmergency 
-            ? vendors.filter(v => v.isActiveContractor && v.emergencyAvailable)
-            : vendors.filter(v => v.isActiveContractor);
+          const availableContractors = vendors.filter(v => v.isActiveContractor);
           
           if (availableContractors.length > 0) {
             console.log(`📧 Notifying ${availableContractors.length} available contractors`);
             for (const contractor of availableContractors) {
               await notificationService.notifyContractor({
-                message: `${urgencyPrefix}New ${smartCase.priority} priority maintenance request: ${smartCase.title}. Location: ${smartCase.propertyId ? 'Property specified' : 'TBD'}. Please respond if available${isEmergency ? ' immediately' : ''}.`,
-                type: isEmergency ? 'emergency_case_assigned' : 'case_assigned',
+                message: `New ${smartCase.priority} priority maintenance request: ${smartCase.title}. Location: ${smartCase.propertyId ? 'Property specified' : 'TBD'}. Please respond if available.`,
+                type: 'case_assigned',
                 title: urgencyTitle,
                 subject: urgencySubject,
                 caseId: smartCase.id,
@@ -2143,7 +2208,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`⏭️ Step 1: Skipping contractor notification (hands-on mode, non-emergency)`);
       }
       
-      // Trigger AI triage and contractor assignment in the background
+      // Trigger AI triage and contractor assignment in the background (for non-emergency cases)
       (async () => {
         try {
           console.log(`🤖 Starting AI triage for case ${smartCase.id}...`);
