@@ -2051,30 +2051,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`📎 Attached ${mediaUrls.length} media file(s) to case ${smartCase.id}`);
       }
 
-      // Step 1 Notification: Notify admin when tenant creates maintenance request
+      // Step 1 Notification: Notify admin AND contractor immediately (per approval settings table)
       const { notificationService } = await import('./notificationService');
       const policies = await storage.getApprovalPolicies(org.id);
       const adminPolicy = policies.find(p => p.isActive);
       const involvementMode = adminPolicy?.involvementMode || 'hands-on';
       
-      // Determine if admin should be notified based on involvement mode and priority
-      const isUrgent = ['High', 'Urgent', 'Emergency'].includes(smartCase.priority || '');
-      const shouldNotifyAdmin = involvementMode !== 'hands-off' || isUrgent;
+      const isEmergency = smartCase.priority === 'Emergency' || smartCase.priority === 'Urgent';
       
-      if (shouldNotifyAdmin) {
-        console.log(`📧 Step 1: Notifying admin about new case "${smartCase.title}" (mode: ${involvementMode}, priority: ${smartCase.priority})`);
-        await notificationService.notifyAdmins({
-          message: `New maintenance request from tenant: ${smartCase.title}`,
-          type: 'case_created',
-          title: isUrgent ? '🚨 Urgent Maintenance Request' : 'New Maintenance Request',
-          subject: isUrgent ? 'URGENT: Maintenance Request Received' : 'New Maintenance Request Received',
-          caseId: smartCase.id,
-          caseNumber: smartCase.id,
-          priority: smartCase.priority || 'Medium'
-        }, org.id);
-      } else {
-        console.log(`⏭️ Skipping admin notification for non-urgent case in hands-off mode: "${smartCase.title}"`);
-      }
+      console.log(`📧 Step 1: Notifying admin about new case "${smartCase.title}" (mode: ${involvementMode}, priority: ${smartCase.priority})`);
+      
+      // Always notify admin at Step 1 (per approval settings table - all three modes show checkmarks)
+      await notificationService.notifyAdmins({
+        message: `New maintenance request from tenant: ${smartCase.title}`,
+        type: 'case_created',
+        title: isEmergency ? '🚨 Emergency Maintenance Request' : 'New Maintenance Request',
+        subject: isEmergency ? 'EMERGENCY: Maintenance Request Received' : 'New Maintenance Request Received',
+        caseId: smartCase.id,
+        caseNumber: smartCase.id,
+        priority: smartCase.priority || 'Medium'
+      }, org.id);
 
       // If creator has user account (tenant), notify them their request was received
       const creator = await storage.getUser(userId);
@@ -2154,9 +2150,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
               priority: triageResult.urgency
             });
             
-            // Step 4: Notify contractor
-            const { notificationService } = await import('./notificationService');
-            await notificationService.notifyContractor({
+            // Step 1: Notify contractor (moved from background to synchronous Step 1)
+            // Contractor notification now happens immediately after case creation
+            console.log(`📧 Step 1: Notifying contractor ${bestContractor.contractorName} about new assignment`);
+            const { notificationService: notifService } = await import('./notificationService');
+            await notifService.notifyContractor({
               message: `New ${triageResult.urgency} priority maintenance request assigned to you: ${smartCase.title}`,
               type: 'case_assigned',
               title: 'New Case Assigned',
