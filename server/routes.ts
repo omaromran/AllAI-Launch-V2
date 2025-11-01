@@ -2057,17 +2057,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const adminPolicy = policies.find(p => p.isActive);
       const involvementMode = adminPolicy?.involvementMode || 'hands-on';
       
-      // Always notify admin at Step 1 (case creation) - regardless of involvement mode
-      console.log(`📧 Step 1: Notifying admin about new case "${smartCase.title}"`);
-      await notificationService.notifyAdmins({
-        message: `New maintenance request from tenant: ${smartCase.title}`,
-        type: 'case_created',
-        title: 'New Maintenance Request',
-        subject: 'New Maintenance Request Received',
-        caseId: smartCase.id,
-        caseNumber: smartCase.id,
-        priority: smartCase.priority || 'Medium'
-      }, org.id);
+      // Determine if admin should be notified based on involvement mode and priority
+      const isUrgent = ['High', 'Urgent', 'Emergency'].includes(smartCase.priority || '');
+      const shouldNotifyAdmin = involvementMode !== 'hands-off' || isUrgent;
+      
+      if (shouldNotifyAdmin) {
+        console.log(`📧 Step 1: Notifying admin about new case "${smartCase.title}" (mode: ${involvementMode}, priority: ${smartCase.priority})`);
+        await notificationService.notifyAdmins({
+          message: `New maintenance request from tenant: ${smartCase.title}`,
+          type: 'case_created',
+          title: isUrgent ? '🚨 Urgent Maintenance Request' : 'New Maintenance Request',
+          subject: isUrgent ? 'URGENT: Maintenance Request Received' : 'New Maintenance Request Received',
+          caseId: smartCase.id,
+          caseNumber: smartCase.id,
+          priority: smartCase.priority || 'Medium'
+        }, org.id);
+      } else {
+        console.log(`⏭️ Skipping admin notification for non-urgent case in hands-off mode: "${smartCase.title}"`);
+      }
 
       // If creator has user account (tenant), notify them their request was received
       const creator = await storage.getUser(userId);
