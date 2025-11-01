@@ -6090,8 +6090,10 @@ Consider:
             );
           }
         } else {
-          // Medium cost (between min and max) - also notify tenant only
-          console.log(`📧 Step 2 (Balanced): Notifying tenant only (cost $${cost} between min and max)`);
+          // Medium cost (between min and max) - notify tenant and contractor
+          console.log(`📧 Step 2 (Balanced): Notifying tenant + contractor (cost $${cost} between min and max)`);
+          
+          // Notify tenant
           if (smartCase.reporterUserId) {
             const reporterUser = await storage.getUser(smartCase.reporterUserId);
             const tenantEmail = reporterUser?.email || '';
@@ -6109,6 +6111,16 @@ Consider:
               smartCase.orgId
             );
           }
+          
+          // Notify contractor
+          await notificationService.notifyContractor({
+            message: `Your proposal for "${smartCase.title}" (cost: $${cost}) has been submitted. Waiting for tenant to select a time slot.`,
+            type: 'proposal_submitted',
+            title: 'Proposal Submitted',
+            subject: 'Proposal Submitted Successfully',
+            caseId: smartCase.id,
+            orgId: smartCase.orgId
+          }, contractor.id, smartCase.orgId);
         }
       } else {
         // Hands-on mode: ALL proposals require admin approval first
