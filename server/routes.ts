@@ -6246,10 +6246,10 @@ Consider:
         
         await notificationService.notifyTenant(
           {
-            message: `Good news! Your maintenance request "${smartCase.title}" has been approved. Contractor ${contractor?.name || 'Unknown'} proposed 3 time slots (Cost: $${cost}). Please select your preferred appointment time.`,
-            type: 'proposal_approved',
-            subject: 'Proposal Approved - Select Your Time',
-            title: '✅ Proposal Approved',
+            message: `Contractor ${contractor?.name || 'Unknown'} has proposed 3 time slots for your maintenance request: ${smartCase.title}. Cost: $${cost}. Please select your preferred time.`,
+            type: 'proposal_submitted',
+            subject: 'Action Required: Select Appointment Time',
+            title: 'Choose Your Appointment',
             caseId: smartCase.id,
             orgId: smartCase.orgId
           },
@@ -6261,7 +6261,7 @@ Consider:
 
       // Notify contractor that proposal was approved
       await notificationService.notifyContractor({
-        message: `Your proposal for "${smartCase.title}" has been approved by the property owner. Waiting for tenant to select a time slot.`,
+        message: `Good news! Your proposal for "${smartCase.title}" has been approved by the property owner. Waiting for tenant to select a time slot.`,
         type: 'proposal_approved',
         title: 'Proposal Approved',
         subject: 'Your Proposal Has Been Approved',
