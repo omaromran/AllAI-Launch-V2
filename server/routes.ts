@@ -2051,24 +2051,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`📎 Attached ${mediaUrls.length} media file(s) to case ${smartCase.id}`);
       }
 
-      // Get admin approval policy to check involvement mode
+      // Step 1 Notification: Notify admin when tenant creates maintenance request
       const { notificationService } = await import('./notificationService');
       const policies = await storage.getApprovalPolicies(org.id);
       const adminPolicy = policies.find(p => p.isActive);
       const involvementMode = adminPolicy?.involvementMode || 'hands-on';
       
-      // Only notify admin at case creation if hands-on or balanced (not hands-off)
-      if (involvementMode !== 'hands-off') {
-        await notificationService.notifyAdmins({
-          message: `Action Required - New maintenance request: ${smartCase.title}`,
-          type: 'case_created',
-          title: 'Action Required: New Maintenance Case',
-          subject: 'Action Required: New Maintenance Case Created',
-          caseId: smartCase.id,
-          caseNumber: smartCase.id,
-          priority: smartCase.priority || 'Medium'
-        }, org.id);
-      }
+      // Always notify admin at Step 1 (case creation) - regardless of involvement mode
+      console.log(`📧 Step 1: Notifying admin about new case "${smartCase.title}"`);
+      await notificationService.notifyAdmins({
+        message: `New maintenance request from tenant: ${smartCase.title}`,
+        type: 'case_created',
+        title: 'New Maintenance Request',
+        subject: 'New Maintenance Request Received',
+        caseId: smartCase.id,
+        caseNumber: smartCase.id,
+        priority: smartCase.priority || 'Medium'
+      }, org.id);
 
       // If creator has user account (tenant), notify them their request was received
       const creator = await storage.getUser(userId);
