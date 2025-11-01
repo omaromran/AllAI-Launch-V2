@@ -6196,12 +6196,27 @@ Consider:
         return res.status(403).json({ message: "Unauthorized to approve this proposal" });
       }
 
+      // Check if user is org owner or admin
       const isOrgOwner = userOrg.ownerId === userId;
-      const orgMember = await storage.getOrganizationMember(userId, userOrg.id);
-      const isAdmin = orgMember?.role === 'admin';
+      const { organizationMembers } = await import("@shared/schema");
+      const { db } = await import("@db");
+      const { eq, and } = await import("drizzle-orm");
+      
+      const userRole = await db
+        .select({ role: organizationMembers.role })
+        .from(organizationMembers)
+        .where(
+          and(
+            eq(organizationMembers.userId, userId),
+            eq(organizationMembers.orgId, userOrg.id)
+          )
+        )
+        .limit(1);
+      
+      const isAdmin = userRole[0]?.role === 'admin';
       
       if (!isOrgOwner && !isAdmin) {
-        return res.status(403).json({ message: "Only organization admins can approve proposals" });
+        return res.status(403).json({ message: "Only organization owners or admins can approve proposals" });
       }
 
       // Verify proposal is in pending_approval status
@@ -6287,12 +6302,27 @@ Consider:
         return res.status(403).json({ message: "Unauthorized to deny this proposal" });
       }
 
+      // Check if user is org owner or admin
       const isOrgOwner = userOrg.ownerId === userId;
-      const orgMember = await storage.getOrganizationMember(userId, userOrg.id);
-      const isAdmin = orgMember?.role === 'admin';
+      const { organizationMembers } = await import("@shared/schema");
+      const { db } = await import("@db");
+      const { eq, and } = await import("drizzle-orm");
+      
+      const userRole = await db
+        .select({ role: organizationMembers.role })
+        .from(organizationMembers)
+        .where(
+          and(
+            eq(organizationMembers.userId, userId),
+            eq(organizationMembers.orgId, userOrg.id)
+          )
+        )
+        .limit(1);
+      
+      const isAdmin = userRole[0]?.role === 'admin';
       
       if (!isOrgOwner && !isAdmin) {
-        return res.status(403).json({ message: "Only organization admins can deny proposals" });
+        return res.status(403).json({ message: "Only organization owners or admins can deny proposals" });
       }
 
       // Verify proposal is in pending_approval status

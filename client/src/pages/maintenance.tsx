@@ -3206,6 +3206,52 @@ function ProposalsDialog({
     },
   });
 
+  // Mutation to approve a proposal (admin only)
+  const approveProposalMutation = useMutation({
+    mutationFn: async (proposalId: string) => {
+      return await apiRequest("POST", `/api/proposals/${proposalId}/approve`, {});
+    },
+    onSuccess: () => {
+      toast({
+        title: "Proposal Approved",
+        description: "The tenant will be notified to select a time slot.",
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/cases'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/cases/${case_.id}/proposals`] });
+      onClose();
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to approve proposal",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Mutation to deny a proposal (admin only)
+  const denyProposalMutation = useMutation({
+    mutationFn: async ({ proposalId, reason }: { proposalId: string; reason: string }) => {
+      return await apiRequest("POST", `/api/proposals/${proposalId}/deny`, { reason });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Proposal Denied",
+        description: "The contractor will be notified to submit a new proposal.",
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/cases'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/cases/${case_.id}/proposals`] });
+      onClose();
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to deny proposal",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSelectSlot = () => {
     if (selectedSlotId) {
       selectSlotMutation.mutate(selectedSlotId);
@@ -3322,6 +3368,10 @@ function ProposalsDialog({
                           proposalIndex={proposalIndex}
                           selectedSlotId={selectedSlotId}
                           onSelectSlot={setSelectedSlotId}
+                          onApprove={approveProposalMutation.mutate}
+                          onDeny={denyProposalMutation.mutate}
+                          isApprovePending={approveProposalMutation.isPending}
+                          isDenyPending={denyProposalMutation.isPending}
                         />
                       ))}
                     </div>
@@ -3395,6 +3445,10 @@ function ProposalsDialog({
                 proposalIndex={proposalIndex}
                 selectedSlotId={selectedSlotId}
                 onSelectSlot={setSelectedSlotId}
+                onApprove={approveProposalMutation.mutate}
+                onDeny={denyProposalMutation.mutate}
+                isApprovePending={approveProposalMutation.isPending}
+                isDenyPending={denyProposalMutation.isPending}
               />
             ))}
           </div>
@@ -3426,13 +3480,23 @@ function ProposalCard({
   proposal,
   proposalIndex,
   selectedSlotId,
-  onSelectSlot
+  onSelectSlot,
+  onApprove,
+  onDeny,
+  isApprovePending,
+  isDenyPending
 }: {
   proposal: any;
   proposalIndex: number;
   selectedSlotId: string | null;
   onSelectSlot: (slotId: string) => void;
+  onApprove?: (proposalId: string) => void;
+  onDeny?: (data: { proposalId: string; reason: string }) => void;
+  isApprovePending?: boolean;
+  isDenyPending?: boolean;
 }) {
+  const [denyReason, setDenyReason] = useState("");
+  const [showDenyInput, setShowDenyInput] = useState(false);
   const { data: slots = [], isLoading: slotsLoading } = useQuery<any[]>({
     queryKey: [`/api/proposals/${proposal.id}/slots`],
   });
@@ -3441,12 +3505,21 @@ function ProposalCard({
     ? Math.round((new Date(slots[0].endTime).getTime() - new Date(slots[0].startTime).getTime()) / (1000 * 60))
     : (proposal.estimatedDurationMinutes || 0);
 
+  const isPendingApproval = proposal.status === 'pending_approval';
+
   return (
     <Card data-testid={`card-proposal-${proposalIndex}`}>
       <CardHeader>
-        <CardTitle className="text-base">
-          Proposal from Contractor
-        </CardTitle>
+        <div className="flex items-start justify-between">
+          <CardTitle className="text-base">
+            Proposal from Contractor
+          </CardTitle>
+          {isPendingApproval && (
+            <Badge variant="outline" className="bg-yellow-50 dark:bg-yellow-950/20 text-yellow-700 dark:text-yellow-300 border-yellow-300">
+              Awaiting Approval
+            </Badge>
+          )}
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid grid-cols-2 gap-4 text-sm">
@@ -3467,50 +3540,120 @@ function ProposalCard({
           </div>
         )}
 
-        <div className="border-t pt-4">
-          <h4 className="font-semibold text-sm mb-3">Select a Time Slot:</h4>
-          {slotsLoading ? (
-            <div className="space-y-2">
-              <div className="h-16 bg-muted animate-pulse rounded" />
-              <div className="h-16 bg-muted animate-pulse rounded" />
-              <div className="h-16 bg-muted animate-pulse rounded" />
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {slots.map((slot, slotIndex) => (
-                <button
-                  key={slot.id}
-                  onClick={() => onSelectSlot(slot.id)}
-                  className={`w-full text-left p-3 border rounded-lg transition-all ${
-                    selectedSlotId === slot.id
-                      ? 'border-primary bg-primary/5'
-                      : 'border-border hover:border-primary/50'
-                  }`}
-                  data-testid={`button-slot-${proposalIndex}-${slotIndex}`}
+        {isPendingApproval ? (
+          <div className="border-t pt-4">
+            <p className="text-sm text-muted-foreground mb-4">
+              This proposal requires admin approval due to cost threshold. Please review and approve or deny.
+            </p>
+            
+            {!showDenyInput ? (
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => onApprove?.(proposal.id)}
+                  disabled={isApprovePending || isDenyPending}
+                  className="flex-1"
+                  data-testid={`button-approve-proposal-${proposalIndex}`}
                 >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-medium">
-                        Option {slot.slotNumber}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {new Date(slot.startTime).toLocaleDateString()} at{' '}
-                        {new Date(slot.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </p>
+                  {isApprovePending ? "Approving..." : "Approve Proposal"}
+                </Button>
+                <Button
+                  onClick={() => setShowDenyInput(true)}
+                  variant="outline"
+                  disabled={isApprovePending || isDenyPending}
+                  className="flex-1"
+                  data-testid={`button-deny-proposal-${proposalIndex}`}
+                >
+                  Deny Proposal
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <label className="text-sm font-medium">Reason for denial:</label>
+                  <Textarea
+                    value={denyReason}
+                    onChange={(e) => setDenyReason(e.target.value)}
+                    placeholder="e.g., Cost too high, please reduce estimate"
+                    className="mt-1"
+                    rows={3}
+                    data-testid={`input-deny-reason-${proposalIndex}`}
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => {
+                      onDeny?.({ proposalId: proposal.id, reason: denyReason });
+                      setShowDenyInput(false);
+                      setDenyReason("");
+                    }}
+                    disabled={!denyReason.trim() || isDenyPending}
+                    variant="destructive"
+                    className="flex-1"
+                    data-testid={`button-confirm-deny-${proposalIndex}`}
+                  >
+                    {isDenyPending ? "Denying..." : "Confirm Denial"}
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setShowDenyInput(false);
+                      setDenyReason("");
+                    }}
+                    variant="outline"
+                    className="flex-1"
+                    data-testid={`button-cancel-deny-${proposalIndex}`}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="border-t pt-4">
+            <h4 className="font-semibold text-sm mb-3">Select a Time Slot:</h4>
+            {slotsLoading ? (
+              <div className="space-y-2">
+                <div className="h-16 bg-muted animate-pulse rounded" />
+                <div className="h-16 bg-muted animate-pulse rounded" />
+                <div className="h-16 bg-muted animate-pulse rounded" />
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {slots.map((slot, slotIndex) => (
+                  <button
+                    key={slot.id}
+                    onClick={() => onSelectSlot(slot.id)}
+                    className={`w-full text-left p-3 border rounded-lg transition-all ${
+                      selectedSlotId === slot.id
+                        ? 'border-primary bg-primary/5'
+                        : 'border-border hover:border-primary/50'
+                    }`}
+                    data-testid={`button-slot-${proposalIndex}-${slotIndex}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="font-medium">
+                          Option {slot.slotNumber}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {new Date(slot.startTime).toLocaleDateString()} at{' '}
+                          {new Date(slot.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                      </div>
+                      <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                        selectedSlotId === slot.id ? 'border-primary' : 'border-border'
+                      }`}>
+                        {selectedSlotId === slot.id && (
+                          <div className="w-3 h-3 rounded-full bg-primary" />
+                        )}
+                      </div>
                     </div>
-                    <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                      selectedSlotId === slot.id ? 'border-primary' : 'border-border'
-                    }`}>
-                      {selectedSlotId === slot.id && (
-                        <div className="w-3 h-3 rounded-full bg-primary" />
-                      )}
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
