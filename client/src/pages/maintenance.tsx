@@ -59,6 +59,23 @@ function formatDaysToRelativeTime(days: number): string {
   }
 }
 
+// Helper function to format duration from minutes to hours
+function formatDuration(minutes: number): string {
+  if (minutes < 60) {
+    return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+  }
+  
+  const hours = minutes / 60;
+  
+  // If it's a whole number of hours (e.g., 120 min = 2 hours)
+  if (minutes % 60 === 0) {
+    return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+  }
+  
+  // If it has fractional hours (e.g., 90 min = 1.5 hours)
+  return `${hours.toFixed(1)} hours`;
+}
+
 // Predefined maintenance categories
 // Error Boundary for Visualization Components
 interface ErrorBoundaryProps {
@@ -2923,7 +2940,7 @@ function AcceptCaseDialog({
                 <div className="space-y-2">
                   <div>
                     <div className="text-xs font-medium text-blue-700 dark:text-blue-300">Duration</div>
-                    <div className="text-sm">{aiGuidance.duration.estimatedMinutes} minutes</div>
+                    <div className="text-sm">{formatDuration(aiGuidance.duration.estimatedMinutes)}</div>
                     <div className="text-xs text-muted-foreground italic mt-0.5">{aiGuidance.duration.reasoning}</div>
                   </div>
                   
@@ -3529,7 +3546,7 @@ function ProposalCard({
           </div>
           <div>
             <span className="text-muted-foreground">Duration:</span>
-            <p className="font-semibold">{durationMinutes} minutes</p>
+            <p className="font-semibold">{formatDuration(durationMinutes)}</p>
           </div>
         </div>
 
