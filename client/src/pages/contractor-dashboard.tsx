@@ -22,6 +22,7 @@ import Sidebar from "@/components/layout/sidebar";
 import { Link } from "wouter";
 import PropertyAssistant from "@/components/ai/property-assistant";
 import { LiveSchedulingWidget } from "@/components/LiveSchedulingWidget";
+import CaseTimePicker from "@/components/contractor/case-time-picker";
 
 // Helper function to format duration from minutes to hours
 function formatDuration(minutes: number): string {
@@ -264,13 +265,11 @@ export default function ContractorDashboard() {
   const [hideClosedCases, setHideClosedCases] = useState<boolean>(true);
   const [favoriteCases, setFavoriteCases] = useState<Set<string>>(new Set());
   
-  // Multi-slot proposal state
+  // Single-slot proposal state
   const [proposalDialogOpen, setProposalDialogOpen] = useState(false);
   const [proposingCase, setProposingCase] = useState<ContractorCase | null>(null);
   const [proposalCost, setProposalCost] = useState("");
-  const [proposalDuration, setProposalDuration] = useState(120);
-  const [proposalNotes, setProposalNotes] = useState("");
-  const [selectedTimeSlots, setSelectedTimeSlots] = useState<{start: Date; end: Date}[]>([]);
+  const [proposedSlot, setProposedSlot] = useState<{startTime: string; endTime: string; durationMinutes: number; notes: string} | null>(null);
   const [aiGuidance, setAiGuidance] = useState<any>(null);
   const [loadingGuidance, setLoadingGuidance] = useState(false);
 
@@ -393,54 +392,37 @@ export default function ContractorDashboard() {
   });
 
   const createProposalMutation = useMutation({
-    mutationFn: async ({ caseId, cost, duration, notes, slots }: {
+    mutationFn: async ({ caseId, cost, scheduledStartAt, scheduledEndAt, schedulingNotes }: {
       caseId: string;
       cost: number;
-      duration: number;
-      notes: string;
-      slots: Array<{ startTime: string; endTime: string; slotNumber: number }>;
+      scheduledStartAt: string;
+      scheduledEndAt: string;
+      schedulingNotes: string;
     }) => {
-      // Create the proposal
-      const proposalRes = await apiRequest("POST", `/api/cases/${caseId}/proposals`, {
-        caseId,
-        contractorId: user?.id,
+      // Submit single-slot proposal
+      return await apiRequest("POST", `/api/cases/${caseId}/propose-time`, {
+        scheduledStartAt,
+        scheduledEndAt,
         estimatedCost: cost,
-        estimatedDurationMinutes: duration,
-        notes,
-        expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(), // 48 hours from now
+        schedulingNotes
       });
-      const proposal = await proposalRes.json();
-
-      // Create the slots
-      for (const slot of slots) {
-        await apiRequest("POST", `/api/proposals/${proposal.id}/slots`, {
-          proposalId: proposal.id,
-          slotNumber: slot.slotNumber,
-          startTime: slot.startTime,
-          endTime: new Date(new Date(slot.startTime).getTime() + duration * 60000).toISOString(),
-        });
-      }
-
-      return proposal;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/contractor/cases'] });
       setProposalDialogOpen(false);
       setProposingCase(null);
       setProposalCost("");
-      setProposalDuration(120);
-      setProposalNotes("");
-      setSelectedTimeSlots([]);
+      setProposedSlot(null);
       
       toast({
-        title: "Proposal Sent!",
-        description: "Your time slot proposal has been sent to the tenant for review."
+        title: "Time Proposed!",
+        description: "Your proposed time has been sent to the tenant for approval."
       });
     },
     onError: (error: any) => {
       toast({
         title: "Proposal Failed",
-        description: error?.message || "Failed to create proposal. Please try again.",
+        description: error?.message || "Failed to propose time. Please try again.",
         variant: "destructive"
       });
     }
@@ -449,6 +431,7 @@ export default function ContractorDashboard() {
   const handleProposeTime = async (case_: ContractorCase) => {
     setProposingCase(case_);
     setProposalDialogOpen(true);
+    setProposedSlot(null);
     
     // Fetch AI guidance
     setLoadingGuidance(true);
@@ -460,8 +443,7 @@ export default function ContractorDashboard() {
         const guidance = await res.json();
         setAiGuidance(guidance);
         
-        // Pre-fill with AI suggestions
-        setProposalDuration(guidance.duration.estimatedMinutes);
+        // Pre-fill cost with AI suggestion
         if (guidance.cost.estimatedCostAverage) {
           setProposalCost(guidance.cost.estimatedCostAverage.toString());
         }
@@ -474,10 +456,10 @@ export default function ContractorDashboard() {
   };
 
   const handleConfirmProposal = () => {
-    if (!proposingCase || !proposalCost || selectedTimeSlots.length !== 3) {
+    if (!proposingCase || !proposalCost || !proposedSlot) {
       toast({
         title: "Missing Information",
-        description: "Please fill in cost and select exactly 3 time slots.",
+        description: "Please fill in cost and select a time slot.",
         variant: "destructive"
       });
       return;
@@ -493,18 +475,12 @@ export default function ContractorDashboard() {
       return;
     }
 
-    const slots = selectedTimeSlots.map((slot, index) => ({
-      slotNumber: index + 1,
-      startTime: slot.start.toISOString(),
-      endTime: slot.end.toISOString(),
-    }));
-
     createProposalMutation.mutate({
       caseId: proposingCase.id,
       cost,
-      duration: proposalDuration,
-      notes: proposalNotes,
-      slots,
+      scheduledStartAt: proposedSlot.startTime,
+      scheduledEndAt: proposedSlot.endTime,
+      schedulingNotes: proposedSlot.notes
     });
   };
 
@@ -820,11 +796,11 @@ export default function ContractorDashboard() {
       </div>
 
       <Dialog open={proposalDialogOpen} onOpenChange={setProposalDialogOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto" data-testid="dialog-propose-times">
+        <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto" data-testid="dialog-propose-times">
           <DialogHeader>
-            <DialogTitle>Propose Time Slots</DialogTitle>
+            <DialogTitle>Propose Time</DialogTitle>
             <DialogDescription>
-              {proposingCase?.title} - Offer 3 time options for the tenant to choose from
+              {proposingCase?.title} - Select a time and submit your proposal
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
@@ -865,65 +841,28 @@ export default function ContractorDashboard() {
                 </div>
               </div>
             ) : null}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label htmlFor="proposal-cost">Estimated Cost ($)</Label>
-                <Input
-                  id="proposal-cost"
-                  type="number"
-                  placeholder="150.00"
-                  value={proposalCost}
-                  onChange={(e) => setProposalCost(e.target.value)}
-                  data-testid="input-proposal-cost"
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="proposal-duration">Duration (minutes)</Label>
-                <Input
-                  id="proposal-duration"
-                  type="number"
-                  value={proposalDuration}
-                  onChange={(e) => setProposalDuration(Number(e.target.value))}
-                  min={15}
-                  step={15}
-                  data-testid="input-proposal-duration"
-                />
-              </div>
-            </div>
-
-            <LiveSchedulingWidget
-              durationMinutes={proposalDuration}
-              onSlotSelect={(slot) => {
-                // Check if slot is already selected (for deselection)
-                const isAlreadySelected = selectedTimeSlots.some(
-                  s => new Date(s.start).getTime() === new Date(slot.start).getTime()
-                );
-                
-                if (isAlreadySelected) {
-                  // Remove the slot
-                  setSelectedTimeSlots(selectedTimeSlots.filter(
-                    s => new Date(s.start).getTime() !== new Date(slot.start).getTime()
-                  ));
-                } else if (selectedTimeSlots.length < 3) {
-                  // Add the slot
-                  setSelectedTimeSlots([...selectedTimeSlots, slot]);
-                }
-              }}
-              selectedSlots={selectedTimeSlots}
-              maxSlots={3}
-              title="Select 3 Available Time Slots"
-            />
-
+            
             <div className="grid gap-2">
-              <Label htmlFor="proposal-notes">Notes (optional)</Label>
-              <Textarea
-                id="proposal-notes"
-                value={proposalNotes}
-                onChange={(e) => setProposalNotes(e.target.value)}
-                placeholder="Add any notes about the proposed times or requirements..."
-                data-testid="textarea-proposal-notes"
+              <Label htmlFor="proposal-cost">Estimated Cost ($)</Label>
+              <Input
+                id="proposal-cost"
+                type="number"
+                placeholder="150.00"
+                value={proposalCost}
+                onChange={(e) => setProposalCost(e.target.value)}
+                data-testid="input-proposal-cost"
               />
             </div>
+
+            {proposingCase && user && (
+              <CaseTimePicker
+                caseId={proposingCase.id}
+                contractorId={user.id}
+                estimatedDurationMinutes={aiGuidance?.duration?.estimatedMinutes || 120}
+                priority={proposingCase.priority}
+                onScheduled={(slot) => setProposedSlot(slot)}
+              />
+            )}
           </div>
           <DialogFooter>
             <Button
@@ -935,7 +874,7 @@ export default function ContractorDashboard() {
             </Button>
             <Button
               onClick={handleConfirmProposal}
-              disabled={createProposalMutation.isPending}
+              disabled={createProposalMutation.isPending || !proposedSlot}
               data-testid="button-confirm-proposal"
             >
               {createProposalMutation.isPending ? "Sending..." : "Send Proposal"}

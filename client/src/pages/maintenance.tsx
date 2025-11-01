@@ -31,6 +31,7 @@ import { useRole } from "@/contexts/RoleContext";
 import { TimePicker15Min } from "@/components/ui/time-picker-15min";
 import EquipmentManagementModal from "@/components/modals/equipment-management-modal";
 import AvailabilityCalendar from "@/components/contractor/availability-calendar";
+import CaseTimePicker from "@/components/contractor/case-time-picker";
 
 // Helper function to convert days to human-friendly relative time
 function formatDaysToRelativeTime(days: number): string {
@@ -151,19 +152,7 @@ const createCaseSchema = z.object({
   createReminder: z.boolean().default(false),
 });
 
-const proposeThreeSlotsSchema = z.object({
-  slot1Date: z.date({
-    required_error: "Please select a date for option 1",
-  }),
-  slot1Time: z.string().min(1, "Please select a time for option 1"),
-  slot2Date: z.date({
-    required_error: "Please select a date for option 2",
-  }),
-  slot2Time: z.string().min(1, "Please select a time for option 2"),
-  slot3Date: z.date({
-    required_error: "Please select a date for option 3",
-  }),
-  slot3Time: z.string().min(1, "Please select a time for option 3"),
+const proposeSingleSlotSchema = z.object({
   notes: z.string().optional(),
 });
 
@@ -2788,7 +2777,7 @@ export default function Maintenance() {
   );
 }
 
-// Accept Case Dialog Component - Propose 3 Time Slots
+// Accept Case Dialog Component - Propose Single Time Slot
 function AcceptCaseDialog({
   isOpen,
   onClose,
@@ -2805,17 +2794,12 @@ function AcceptCaseDialog({
   const [aiGuidance, setAiGuidance] = useState<any>(null);
   const [loadingGuidance, setLoadingGuidance] = useState(false);
   const [estimatedCost, setEstimatedCost] = useState("");
-  const [estimatedDuration, setEstimatedDuration] = useState(120);
+  const [proposedSlot, setProposedSlot] = useState<{startTime: string; endTime: string; durationMinutes: number; notes: string} | null>(null);
+  const { user } = useAuth();
 
-  const form = useForm<z.infer<typeof proposeThreeSlotsSchema>>({
-    resolver: zodResolver(proposeThreeSlotsSchema),
+  const form = useForm<z.infer<typeof proposeSingleSlotSchema>>({
+    resolver: zodResolver(proposeSingleSlotSchema),
     defaultValues: {
-      slot1Date: undefined,
-      slot1Time: "",
-      slot2Date: undefined,
-      slot2Time: "",
-      slot3Date: undefined,
-      slot3Time: "",
       notes: ""
     }
   });
@@ -2823,6 +2807,7 @@ function AcceptCaseDialog({
   // Fetch AI guidance when dialog opens
   useEffect(() => {
     if (isOpen && case_) {
+      setProposedSlot(null);
       setLoadingGuidance(true);
       fetch(`/api/cases/${case_.id}/ai-guidance`, {
         credentials: 'include'
@@ -2831,7 +2816,6 @@ function AcceptCaseDialog({
         .then(guidance => {
           if (guidance) {
             setAiGuidance(guidance);
-            setEstimatedDuration(guidance.duration.estimatedMinutes);
             if (guidance.cost.estimatedCostAverage) {
               setEstimatedCost(guidance.cost.estimatedCostAverage.toString());
             }
@@ -2842,64 +2826,25 @@ function AcceptCaseDialog({
     } else {
       setAiGuidance(null);
       setEstimatedCost("");
-      setEstimatedDuration(120);
+      setProposedSlot(null);
     }
   }, [isOpen, case_]);
 
-  // Pre-fill form with Maya's AI-suggested time when dialog opens
-  useEffect(() => {
-    if (isOpen && case_) {
-      // Start with AI suggested time or default to tomorrow 10am
-      let baseDate: Date;
-      let slot1Time: string;
-      
-      if (case_.aiSuggestedTime) {
-        baseDate = new Date(case_.aiSuggestedTime);
-        slot1Time = `${baseDate.getHours().toString().padStart(2, '0')}:${baseDate.getMinutes().toString().padStart(2, '0')}`;
-      } else {
-        baseDate = new Date();
-        baseDate.setDate(baseDate.getDate() + 1);
-        baseDate.setHours(10, 0, 0, 0);
-        slot1Time = "10:00";
-      }
-      
-      // Slot 2: Later same day if morning/early afternoon, otherwise next day
-      const slot2Date = new Date(baseDate);
-      let slot2Time = "14:00"; // Default 2pm
-      
-      if (baseDate.getHours() >= 14) {
-        // If base time is afternoon/evening, move slot 2 to next day morning
-        slot2Date.setDate(slot2Date.getDate() + 1);
-        slot2Date.setHours(10, 0, 0, 0);
-        slot2Time = "10:00";
-      } else {
-        // Same day, later time (afternoon)
-        slot2Date.setHours(14, 0, 0, 0);
-      }
-      
-      // Slot 3: Next day from slot 2
-      const slot3Date = new Date(slot2Date);
-      slot3Date.setDate(slot3Date.getDate() + 1);
-      slot3Date.setHours(10, 0, 0, 0);
-      const slot3Time = "10:00";
-
-      form.reset({
-        slot1Date: baseDate,
-        slot1Time: slot1Time,
-        slot2Date: slot2Date,
-        slot2Time: slot2Time,
-        slot3Date: slot3Date,
-        slot3Time: slot3Time,
-        notes: case_.aiReasoningNotes || ""
+  const onSubmit = (data: z.infer<typeof proposeSingleSlotSchema>) => {
+    if (!proposedSlot) {
+      toast({
+        title: "Missing Time Slot",
+        description: "Please select a time slot before submitting.",
+        variant: "destructive"
       });
+      return;
     }
-  }, [isOpen, case_, form]);
-
-  const onSubmit = (data: z.infer<typeof proposeThreeSlotsSchema>) => {
+    
     onAccept({
-      ...data,
-      estimatedCost,
-      estimatedDuration
+      scheduledStartAt: proposedSlot.startTime,
+      scheduledEndAt: proposedSlot.endTime,
+      schedulingNotes: proposedSlot.notes || data.notes,
+      estimatedCost
     });
   };
 
@@ -2909,9 +2854,9 @@ function AcceptCaseDialog({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Accept Case & Propose 3 Time Options</DialogTitle>
+          <DialogTitle>Accept Case & Propose Time</DialogTitle>
           <p className="text-sm text-muted-foreground mt-2">
-            Propose 3 different time slots for the tenant to choose from. They'll select their preferred option.
+            Select a time slot to propose to the tenant for approval.
           </p>
         </DialogHeader>
         
@@ -2958,174 +2903,31 @@ function AcceptCaseDialog({
           </div>
         ) : null}
 
-        <div className="grid grid-cols-2 gap-4 mb-6">
-          <div className="grid gap-2">
-            <label htmlFor="estimated-cost" className="text-sm font-medium">Estimated Cost ($)</label>
-            <input
-              id="estimated-cost"
-              type="number"
-              placeholder="150.00"
-              value={estimatedCost}
-              onChange={(e) => setEstimatedCost(e.target.value)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              data-testid="input-accept-cost"
-            />
-          </div>
-          <div className="grid gap-2">
-            <label htmlFor="estimated-duration" className="text-sm font-medium">Duration (minutes)</label>
-            <input
-              id="estimated-duration"
-              type="number"
-              value={estimatedDuration}
-              onChange={(e) => setEstimatedDuration(Number(e.target.value))}
-              min={15}
-              step={15}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              data-testid="input-accept-duration"
-            />
-          </div>
+        <div className="grid gap-2 mb-6">
+          <label htmlFor="estimated-cost" className="text-sm font-medium">Estimated Cost ($)</label>
+          <input
+            id="estimated-cost"
+            type="number"
+            placeholder="150.00"
+            value={estimatedCost}
+            onChange={(e) => setEstimatedCost(e.target.value)}
+            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            data-testid="input-accept-cost"
+          />
         </div>
+
+        {case_ && user && (
+          <CaseTimePicker
+            caseId={case_.id}
+            contractorId={user.id}
+            estimatedDurationMinutes={aiGuidance?.duration?.estimatedMinutes || 120}
+            priority={case_.priority || "Medium"}
+            onScheduled={(slot) => setProposedSlot(slot)}
+          />
+        )}
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            {/* Time Slot 1 */}
-            <div className="space-y-3 p-4 border rounded-lg bg-primary/5">
-              <h5 className="font-semibold text-sm flex items-center gap-2">
-                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs">1</span>
-                Option 1 {case_.aiSuggestedTime && <span className="text-xs text-muted-foreground">(AI Suggested)</span>}
-              </h5>
-              <div className="grid grid-cols-2 gap-3">
-                <FormField
-                  control={form.control}
-                  name="slot1Date"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                      <FormLabel>Date</FormLabel>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button variant="outline" className="w-full pl-3 text-left font-normal" data-testid="button-slot1-date">
-                              {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
-                              <CalendarDays className="ml-auto h-4 w-4 opacity-50" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                          <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))} initialFocus />
-                        </PopoverContent>
-                      </Popover>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="slot1Time"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Time</FormLabel>
-                      <FormControl>
-                        <TimePicker15Min value={field.value} onChange={field.onChange} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-            </div>
-
-            {/* Time Slot 2 */}
-            <div className="space-y-3 p-4 border rounded-lg">
-              <h5 className="font-semibold text-sm flex items-center gap-2">
-                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-secondary text-secondary-foreground text-xs">2</span>
-                Option 2
-              </h5>
-              <div className="grid grid-cols-2 gap-3">
-                <FormField
-                  control={form.control}
-                  name="slot2Date"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                      <FormLabel>Date</FormLabel>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button variant="outline" className="w-full pl-3 text-left font-normal" data-testid="button-slot2-date">
-                              {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
-                              <CalendarDays className="ml-auto h-4 w-4 opacity-50" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                          <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))} initialFocus />
-                        </PopoverContent>
-                      </Popover>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="slot2Time"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Time</FormLabel>
-                      <FormControl>
-                        <TimePicker15Min value={field.value} onChange={field.onChange} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-            </div>
-
-            {/* Time Slot 3 */}
-            <div className="space-y-3 p-4 border rounded-lg">
-              <h5 className="font-semibold text-sm flex items-center gap-2">
-                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-secondary text-secondary-foreground text-xs">3</span>
-                Option 3
-              </h5>
-              <div className="grid grid-cols-2 gap-3">
-                <FormField
-                  control={form.control}
-                  name="slot3Date"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                      <FormLabel>Date</FormLabel>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button variant="outline" className="w-full pl-3 text-left font-normal" data-testid="button-slot3-date">
-                              {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
-                              <CalendarDays className="ml-auto h-4 w-4 opacity-50" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                          <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))} initialFocus />
-                        </PopoverContent>
-                      </Popover>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="slot3Time"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Time</FormLabel>
-                      <FormControl>
-                        <TimePicker15Min value={field.value} onChange={field.onChange} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-            </div>
-
             <FormField
               control={form.control}
               name="notes"
@@ -3149,8 +2951,8 @@ function AcceptCaseDialog({
               <Button type="button" variant="outline" onClick={onClose} disabled={isPending} data-testid="button-cancel-accept">
                 Cancel
               </Button>
-              <Button type="submit" disabled={isPending} data-testid="button-submit-accept">
-                {isPending ? "Proposing..." : "Accept & Propose Times"}
+              <Button type="submit" disabled={isPending || !proposedSlot} data-testid="button-submit-accept">
+                {isPending ? "Proposing..." : "Accept & Propose Time"}
               </Button>
             </DialogFooter>
           </form>
@@ -3492,7 +3294,7 @@ function ProposalsDialog({
   );
 }
 
-// Proposal Card Component
+// Proposal Card Component - Single Time Slot Display
 function ProposalCard({
   proposal,
   proposalIndex,
@@ -3514,13 +3316,11 @@ function ProposalCard({
 }) {
   const [denyReason, setDenyReason] = useState("");
   const [showDenyInput, setShowDenyInput] = useState(false);
-  const { data: slots = [], isLoading: slotsLoading } = useQuery<any[]>({
-    queryKey: [`/api/proposals/${proposal.id}/slots`],
-  });
 
-  const durationMinutes = slots.length > 0 && slots[0].startTime && slots[0].endTime
-    ? Math.round((new Date(slots[0].endTime).getTime() - new Date(slots[0].startTime).getTime()) / (1000 * 60))
-    : (proposal.estimatedDurationMinutes || 0);
+  // Calculate duration from scheduledStartAt and scheduledEndAt
+  const durationMinutes = proposal.scheduledStartAt && proposal.scheduledEndAt
+    ? Math.round((new Date(proposal.scheduledEndAt).getTime() - new Date(proposal.scheduledStartAt).getTime()) / (1000 * 60))
+    : (proposal.estimatedDurationMinutes || 120);
 
   const isPendingApproval = proposal.status === 'pending_approval';
 
@@ -3627,46 +3427,64 @@ function ProposalCard({
           </div>
         ) : (
           <div className="border-t pt-4">
-            <h4 className="font-semibold text-sm mb-3">Select a Time Slot:</h4>
-            {slotsLoading ? (
-              <div className="space-y-2">
-                <div className="h-16 bg-muted animate-pulse rounded" />
-                <div className="h-16 bg-muted animate-pulse rounded" />
-                <div className="h-16 bg-muted animate-pulse rounded" />
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {slots.map((slot, slotIndex) => (
-                  <button
-                    key={slot.id}
-                    onClick={() => onSelectSlot(slot.id)}
-                    className={`w-full text-left p-3 border rounded-lg transition-all ${
-                      selectedSlotId === slot.id
-                        ? 'border-primary bg-primary/5'
-                        : 'border-border hover:border-primary/50'
-                    }`}
-                    data-testid={`button-slot-${proposalIndex}-${slotIndex}`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="font-medium">
-                          Option {slot.slotNumber}
+            <h4 className="font-semibold text-sm mb-3">Proposed Time:</h4>
+            {proposal.scheduledStartAt && proposal.scheduledEndAt ? (
+              <div className="space-y-4">
+                <Card className="bg-blue-50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800">
+                  <CardContent className="pt-4">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center space-x-2 mb-1">
+                          <CalendarDays className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                          <span className="text-sm font-semibold text-blue-900 dark:text-blue-100">
+                            {new Date(proposal.scheduledStartAt).toLocaleDateString('en-US', { 
+                              weekday: 'long', 
+                              month: 'long', 
+                              day: 'numeric',
+                              year: 'numeric'
+                            })}
+                          </span>
+                        </div>
+                        <p className="text-sm text-blue-700 dark:text-blue-300 ml-7">
+                          {new Date(proposal.scheduledStartAt).toLocaleTimeString('en-US', { 
+                            hour: 'numeric', 
+                            minute: '2-digit' 
+                          })} - {new Date(proposal.scheduledEndAt).toLocaleTimeString('en-US', { 
+                            hour: 'numeric', 
+                            minute: '2-digit' 
+                          })}
                         </p>
-                        <p className="text-sm text-muted-foreground">
-                          {new Date(slot.startTime).toLocaleDateString()} at{' '}
-                          {new Date(slot.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </p>
-                      </div>
-                      <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                        selectedSlotId === slot.id ? 'border-primary' : 'border-border'
-                      }`}>
-                        {selectedSlotId === slot.id && (
-                          <div className="w-3 h-3 rounded-full bg-primary" />
-                        )}
                       </div>
                     </div>
-                  </button>
-                ))}
+                    {proposal.schedulingNotes && (
+                      <div className="mt-3 pt-3 border-t border-blue-200 dark:border-blue-800">
+                        <p className="text-sm font-medium text-blue-900 dark:text-blue-100">Notes</p>
+                        <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">{proposal.schedulingNotes}</p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+                
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => onSelectSlot(proposal.id)}
+                    className="flex-1 bg-green-600 hover:bg-green-700"
+                    data-testid={`button-approve-time-${proposalIndex}`}
+                  >
+                    Approve Time
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    data-testid={`button-request-different-time-${proposalIndex}`}
+                  >
+                    Request Different Time
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center py-4 text-muted-foreground">
+                No time slot proposed yet.
               </div>
             )}
           </div>

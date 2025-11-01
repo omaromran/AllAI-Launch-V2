@@ -6329,6 +6329,117 @@ Consider:
     }
   });
 
+  // New single-slot proposal route - contractor proposes a single time
+  app.post('/api/cases/:caseId/propose-time', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const caseId = req.params.caseId;
+      const { scheduledStartAt, scheduledEndAt, schedulingNotes, estimatedCost } = req.body;
+
+      // Get the case
+      const smartCase = await storage.getSmartCase(caseId);
+      if (!smartCase) {
+        return res.status(404).json({ message: "Case not found" });
+      }
+
+      // Get contractor
+      const contractors = await storage.getContractors(smartCase.orgId);
+      let contractor = contractors.find((c: any) => c.userId === userId);
+      
+      if (!contractor && smartCase.assignedTo) {
+        contractor = contractors.find((c: any) => c.id === smartCase.assignedTo);
+        if (!contractor) {
+          return res.status(404).json({ message: "Assigned contractor not found" });
+        }
+        console.log(`👷 Role simulation: User ${userId} proposing time as contractor ${contractor.name}`);
+      }
+      
+      if (!contractor) {
+        return res.status(403).json({ message: "You are not registered as a contractor" });
+      }
+
+      // Check for conflicts with existing appointments
+      if (smartCase.reporterUserId) {
+        const allAppointments = await storage.getAppointments(smartCase.orgId);
+        const tenantAppointments = allAppointments.filter((apt: any) => {
+          return apt.tenantUserId === smartCase.reporterUserId && 
+                 (apt.status === 'scheduled' || apt.status === 'in_progress' || apt.status === 'confirmed');
+        });
+
+        const hasTimeConflict = (start1: Date, end1: Date, start2: Date, end2: Date): boolean => {
+          return start1 < end2 && start2 < end1;
+        };
+
+        const proposedStart = new Date(scheduledStartAt);
+        const proposedEnd = new Date(scheduledEndAt);
+
+        for (const apt of tenantAppointments) {
+          if (hasTimeConflict(proposedStart, proposedEnd, new Date(apt.scheduledStartAt), new Date(apt.scheduledEndAt))) {
+            return res.status(400).json({ 
+              message: `This time conflicts with the tenant's existing appointments. Please choose a different time.`
+            });
+          }
+        }
+      }
+
+      // Calculate duration
+      const durationMinutes = Math.round((new Date(scheduledEndAt).getTime() - new Date(scheduledStartAt).getTime()) / (1000 * 60));
+
+      // Update case with proposed time and cost
+      await storage.updateSmartCase(caseId, {
+        status: 'In Review',
+        scheduledStartAt,
+        scheduledEndAt,
+        schedulingNotes,
+        estimatedCost: estimatedCost || null
+      });
+
+      // Send notification to tenant
+      const { notificationService } = await import('./notificationService');
+      
+      if (smartCase.reporterUserId) {
+        const reporterUser = await storage.getUser(smartCase.reporterUserId);
+        const tenantEmail = reporterUser?.email || '';
+        const proposedDate = new Date(scheduledStartAt).toLocaleDateString('en-US', {
+          weekday: 'long',
+          month: 'long',
+          day: 'numeric',
+          year: 'numeric'
+        });
+        const proposedTime = new Date(scheduledStartAt).toLocaleTimeString('en-US', {
+          hour: 'numeric',
+          minute: '2-digit'
+        });
+        
+        await notificationService.notifyTenant(
+          {
+            message: `Contractor ${contractor.name} has proposed a time for your maintenance request: ${smartCase.title}.\n\nProposed time: ${proposedDate} at ${proposedTime}\nEstimated cost: $${estimatedCost || 'TBD'}\n\nPlease review and approve or request a different time.`,
+            type: 'case_updated',
+            subject: 'Action Required: Review Proposed Appointment Time',
+            title: 'Appointment Time Proposed',
+            caseId: smartCase.id,
+            orgId: smartCase.orgId
+          },
+          tenantEmail,
+          smartCase.reporterUserId,
+          smartCase.orgId
+        );
+      }
+
+      res.json({
+        success: true,
+        message: "Time proposed successfully",
+        case: await storage.getSmartCase(caseId)
+      });
+    } catch (error) {
+      console.error("Error proposing time:", error);
+      res.status(500).json({ 
+        message: "Failed to propose time", 
+        error: (error as Error).message 
+      });
+    }
+  });
+
   // Select a proposal slot (tenant action)
   app.post('/api/proposals/slots/:slotId/select', isAuthenticated, async (req: any, res) => {
     try {
