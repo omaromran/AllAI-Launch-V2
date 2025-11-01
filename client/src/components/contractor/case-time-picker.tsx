@@ -68,6 +68,8 @@ export default function CaseTimePicker({
   const [durationMinutes, setDurationMinutes] = useState(estimatedDurationMinutes);
   const [notes, setNotes] = useState("");
   const [conflictCheck, setConflictCheck] = useState<ConflictCheck | null>(null);
+  
+  console.log("🎯 CaseTimePicker contractor ID:", contractorId);
 
   // Fetch smart time suggestions
   const { data: suggestion, isLoading: suggestionLoading } = useQuery<SmartSuggestion>({
