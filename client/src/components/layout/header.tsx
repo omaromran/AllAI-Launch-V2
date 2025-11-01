@@ -26,7 +26,6 @@ const AVAILABLE_SHORTCUTS = [
   { id: 'expenses', label: 'Expenses', icon: Receipt, href: '/financial?tab=expenses' },
   { id: 'revenue', label: 'Revenue', icon: DollarSign, href: '/financial?tab=revenue' },
   { id: 'taxes', label: 'Taxes', icon: Calculator, href: '/financial?tab=tax' },
-  { id: 'needs-reply', label: 'Needs Reply', icon: MessageSquare, href: '/inbox?filter=unresponded' },
   { id: 'due-soon', label: 'Due Soon', icon: Clock, href: '/reminders?filter=Overdue' },
 ];
 
@@ -39,7 +38,7 @@ export default function Header({ title }: HeaderProps) {
   const [showMayaPrompts, setShowMayaPrompts] = useState(false);
   const [pinnedShortcuts, setPinnedShortcuts] = useState<string[]>(() => {
     const saved = localStorage.getItem('pinnedShortcuts');
-    return saved ? JSON.parse(saved) : ['needs-reply'];
+    return saved ? JSON.parse(saved) : [];
   });
 
   // Save pinned shortcuts
