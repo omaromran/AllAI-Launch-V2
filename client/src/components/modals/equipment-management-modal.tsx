@@ -794,15 +794,21 @@ export default function EquipmentManagementModal({
                                                     <div className="relative flex w-full touch-none select-none items-center">
                                                       {/* Background track */}
                                                       <div className="relative h-2 w-full rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700">
-                                                        {/* Blue or red fill based on whether it's overdue */}
+                                                        {/* Blue fill up to expected lifespan (80%) */}
                                                         <div
-                                                          className={`absolute h-full left-0 transition-all duration-300 ${
-                                                            isOverdue 
-                                                              ? 'bg-red-500 dark:bg-red-600' 
-                                                              : 'bg-blue-500 dark:bg-blue-600'
-                                                          }`}
-                                                          style={{ width: `${agePercentage}%` }}
+                                                          className="absolute h-full left-0 bg-blue-500 dark:bg-blue-600 transition-all duration-300"
+                                                          style={{ width: `${Math.min(agePercentage, 80)}%` }}
                                                         />
+                                                        {/* Red fill after expected lifespan (beyond 80%) */}
+                                                        {isOverdue && (
+                                                          <div
+                                                            className="absolute h-full bg-red-500 dark:bg-red-600 transition-all duration-300"
+                                                            style={{ 
+                                                              left: '80%',
+                                                              width: `${agePercentage - 80}%` 
+                                                            }}
+                                                          />
+                                                        )}
                                                         {/* Expected lifespan marker line at 80% */}
                                                         <div
                                                           className="absolute h-full w-0.5 bg-gray-800 dark:bg-gray-300 z-10"
