@@ -311,6 +311,12 @@ export default function ContractorDashboard() {
     queryKey: ['/api/contractor/cases'],
     enabled: !!user
   });
+  
+  // Debug: Log the first case to see if proposals are included
+  if (assignedCases.length > 0) {
+    console.log('🔍 First contractor case:', assignedCases[0]);
+    console.log('🔍 Proposals on first case:', assignedCases[0].proposals);
+  }
 
   const { data: appointments = [], isLoading: appointmentsLoading } = useQuery<ContractorAppointment[]>({
     queryKey: ['/api/contractor/appointments'],
