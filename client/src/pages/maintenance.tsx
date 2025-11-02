@@ -2852,11 +2852,22 @@ function AcceptCaseDialog({
       return;
     }
     
+    // Convert ISO timestamps to the format expected by the endpoint
+    const startDate = new Date(proposedSlot.startTime);
+    const dateISO = startDate.toISOString();
+    const timeStr = `${String(startDate.getUTCHours()).padStart(2, '0')}:${String(startDate.getUTCMinutes()).padStart(2, '0')}`;
+    
+    // Send the same slot 3 times (endpoint expects 3 slots, we only have 1)
     onAccept({
-      scheduledStartAt: proposedSlot.startTime,
-      scheduledEndAt: proposedSlot.endTime,
-      schedulingNotes: proposedSlot.notes || data.notes,
-      estimatedCost
+      slot1Date: dateISO,
+      slot1Time: timeStr,
+      slot2Date: dateISO,
+      slot2Time: timeStr,
+      slot3Date: dateISO,
+      slot3Time: timeStr,
+      notes: proposedSlot.notes || data.notes,
+      estimatedCost,
+      estimatedDuration: proposedSlot.durationMinutes
     });
   };
 
