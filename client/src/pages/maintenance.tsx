@@ -3019,8 +3019,13 @@ function ProposalsDialog({
   });
 
   // Auto-select the first slot when proposals load (single slot system)
+  // Only auto-select if proposal is still pending (not already accepted)
   useEffect(() => {
-    if (proposals.length > 0 && proposals[0].slots && proposals[0].slots.length > 0 && !selectedSlotId) {
+    if (proposals.length > 0 && 
+        proposals[0].slots && 
+        proposals[0].slots.length > 0 && 
+        !selectedSlotId &&
+        proposals[0].status === 'pending') {
       setSelectedSlotId(proposals[0].slots[0].id);
     }
   }, [proposals, selectedSlotId]);
