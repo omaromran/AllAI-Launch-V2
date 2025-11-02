@@ -6422,13 +6422,14 @@ Consider:
       // Calculate duration
       const durationMinutes = Math.round((new Date(scheduledEndAt).getTime() - new Date(scheduledStartAt).getTime()) / (1000 * 60));
 
-      // Update case with proposed time and cost
+      // Update case with proposed time and cost, and assign contractor
       await storage.updateSmartCase(caseId, {
         status: 'In Review',
         scheduledStartAt,
         scheduledEndAt,
         schedulingNotes,
-        estimatedCost: estimatedCost || null
+        estimatedCost: estimatedCost || null,
+        assignedContractorId: contractor.id // Assign contractor when they propose a time
       });
 
       // Send notification to tenant

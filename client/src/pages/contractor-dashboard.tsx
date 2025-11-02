@@ -312,10 +312,16 @@ export default function ContractorDashboard() {
     enabled: !!user
   });
   
-  // Debug: Log the first case to see if proposals are included
+  // Debug: Log ALL cases to see which ones have proposals
   if (assignedCases.length > 0) {
-    console.log('🔍 First contractor case:', assignedCases[0]);
-    console.log('🔍 Proposals on first case:', assignedCases[0].proposals);
+    console.log('🔍 Total contractor cases:', assignedCases.length);
+    assignedCases.forEach((c, idx) => {
+      if (c.proposals && c.proposals.length > 0) {
+        console.log(`📋 Case #${idx}: "${c.title}" - ${c.proposals.length} proposals:`, 
+          c.proposals.map(p => ({ status: p.status, id: p.id.substring(0, 8) }))
+        );
+      }
+    });
   }
 
   const { data: appointments = [], isLoading: appointmentsLoading } = useQuery<ContractorAppointment[]>({
