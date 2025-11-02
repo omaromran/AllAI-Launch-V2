@@ -731,11 +731,23 @@ export default function ContractorDashboard() {
               </Card>
             </div>
 
-            <Card>
-              <CardHeader>
-                <CardTitle>Filters</CardTitle>
-              </CardHeader>
-              <CardContent className="flex gap-4 items-center">
+            <Tabs value={selectedTab} onValueChange={setSelectedTab} className="w-full">
+              <TabsList className="grid w-full grid-cols-4">
+                <TabsTrigger value="cases" data-testid="tab-my-cases">
+                  My Cases ({myCases.length})
+                </TabsTrigger>
+                <TabsTrigger value="new" data-testid="tab-new-cases">
+                  New Cases ({newCases.length})
+                </TabsTrigger>
+                <TabsTrigger value="active" data-testid="tab-active">
+                  Active ({activeCases.length})
+                </TabsTrigger>
+                <TabsTrigger value="favorites" data-testid="tab-favorites">
+                  Favorites ({favoritedCases.length})
+                </TabsTrigger>
+              </TabsList>
+
+              <div className="flex gap-4 items-center mt-4 p-4 bg-muted/30 rounded-lg border">
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
                   <SelectTrigger className="w-[180px]" data-testid="select-status-filter">
                     <SelectValue placeholder="All Statuses" />
@@ -769,24 +781,7 @@ export default function ContractorDashboard() {
                   />
                   <Label htmlFor="hide-closed">Hide Closed Cases</Label>
                 </div>
-              </CardContent>
-            </Card>
-
-            <Tabs value={selectedTab} onValueChange={setSelectedTab} className="w-full">
-              <TabsList className="grid w-full grid-cols-4">
-                <TabsTrigger value="cases" data-testid="tab-my-cases">
-                  My Cases ({myCases.length})
-                </TabsTrigger>
-                <TabsTrigger value="new" data-testid="tab-new-cases">
-                  New Cases ({newCases.length})
-                </TabsTrigger>
-                <TabsTrigger value="active" data-testid="tab-active">
-                  Active ({activeCases.length})
-                </TabsTrigger>
-                <TabsTrigger value="favorites" data-testid="tab-favorites">
-                  Favorites ({favoritedCases.length})
-                </TabsTrigger>
-              </TabsList>
+              </div>
 
               <TabsContent value="cases" className="mt-6 space-y-4">
                 {casesLoading ? (
