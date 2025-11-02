@@ -41,6 +41,16 @@ function formatDuration(minutes: number): string {
   return `${hours.toFixed(1)} hours`;
 }
 
+interface Proposal {
+  id: string;
+  caseId: string;
+  contractorId: string;
+  status: string;
+  estimatedCost: number;
+  estimatedDuration: number;
+  tenantCounterReason?: string;
+}
+
 interface ContractorCase {
   id: string;
   title: string;
@@ -56,6 +66,7 @@ interface ContractorCase {
   assignedContractorId?: string;
   createdAt: string;
   updatedAt: string;
+  proposals?: Proposal[];
 }
 
 interface ContractorAppointment {
@@ -126,6 +137,9 @@ const CaseCard = ({
     });
   };
 
+  // Check if there's a countered proposal
+  const hasCounteredProposal = case_.proposals?.some(p => p.status === 'countered');
+
   return (
     <Card className="hover:shadow-md transition-shadow">
       <CardHeader className="pb-3">
@@ -141,6 +155,11 @@ const CaseCard = ({
                 case_.locationText || 'Location TBD'
               }
             </CardDescription>
+            {hasCounteredProposal && (
+              <Badge variant="outline" className="mt-2 bg-amber-50 text-amber-700 border-amber-300" data-testid={`badge-time-change-${case_.id}`}>
+                Time Change Requested
+              </Badge>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <Button

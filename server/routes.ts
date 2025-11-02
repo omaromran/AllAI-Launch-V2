@@ -4174,16 +4174,18 @@ Respond with valid JSON: {"tldr": "summary", "bullets": ["facts"], "actions": [{
       const allCases = await storage.getSmartCases(org.id);
       const contractorCases = allCases.filter((c: any) => c.assignedContractorId === contractor.id);
 
-      // Enrich with property/unit details
+      // Enrich with property/unit details and proposals
       const enrichedCases = await Promise.all(contractorCases.map(async (case_: any) => {
         const property = case_.propertyId ? await storage.getProperty(case_.propertyId) : null;
         const unit = case_.unitId ? await storage.getUnit(case_.unitId) : null;
+        const proposals = await storage.getProposalsForCase(case_.id);
         
         return {
           ...case_,
           buildingName: property?.name,
           roomNumber: unit?.label,
-          locationText: property ? `${property.street}, ${property.city}` : undefined
+          locationText: property ? `${property.street}, ${property.city}` : undefined,
+          proposals: proposals || []
         };
       }));
 
