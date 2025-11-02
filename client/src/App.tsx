@@ -83,6 +83,9 @@ function Router() {
           <Route path="/tenant-request" component={TenantRequest} />
           <Route path="/tenant-dashboard" component={TenantDashboard} />
           <Route path="/contractor-dashboard" component={ContractorDashboard} />
+          <Route path="/contractor">
+            {() => <Redirect to="/contractor-dashboard" />}
+          </Route>
           <Route path="/contractor-availability" component={ContractorAvailability} />
           <Route path="/admin-dashboard" component={AdminDashboard} />
           <Route path="/expenses" component={Expenses} />
