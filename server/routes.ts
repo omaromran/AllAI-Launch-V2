@@ -6012,25 +6012,20 @@ Consider:
         console.log(`🔄 Replaced existing proposal ${contractorExistingProposal.id} with new one`);
       }
 
-      // Parse and create Date objects for all 3 slots with proper timezone handling
+      // Parse Date objects - frontend already sends times in UTC via ISO strings
       const parseSlotDateTime = (dateStr: string, timeStr: string): Date => {
-        console.log(`📅 parseSlotDateTime - Input: dateStr=${dateStr}, timeStr=${timeStr}, propertyTZ=${propertyTimezone}`);
+        console.log(`📅 parseSlotDateTime - Input: dateStr=${dateStr}, timeStr=${timeStr}`);
         
-        // Frontend sends Date objects serialized as ISO strings (e.g., "2025-10-21T07:00:00.000Z")
-        // Extract the date part
+        // Frontend sends UTC ISO strings (e.g., "2025-11-02T14:00:00.000Z")
+        // The time part is already in UTC, so we can use it directly
         const dateObj = new Date(dateStr);
-        const year = dateObj.getUTCFullYear();
-        const month = String(dateObj.getUTCMonth() + 1).padStart(2, '0');
-        const day = String(dateObj.getUTCDate()).padStart(2, '0');
+        const [hours, minutes] = timeStr.split(':').map(Number);
         
-        // Combine with the time string to create a local datetime string
-        // Format: "2025-10-21 10:00:00" - this represents local time at the property
-        const localDateTimeStr = `${year}-${month}-${day} ${timeStr}:00`;
+        // Set the UTC hours and minutes directly (no timezone conversion needed)
+        const utcDate = new Date(dateObj);
+        utcDate.setUTCHours(hours, minutes, 0, 0);
         
-        // Parse the local datetime string, then convert from property's local time to UTC
-        const parsedLocal = parseDate(localDateTimeStr, 'yyyy-MM-dd HH:mm:ss', new Date());
-        const utcDate = fromZonedTime(parsedLocal, propertyTimezone);
-        console.log(`📅 Parsed "${localDateTimeStr}" in ${propertyTimezone} → UTC: ${utcDate.toISOString()}`);
+        console.log(`📅 Parsed UTC time: ${utcDate.toISOString()}`);
         
         return utcDate;
       };
