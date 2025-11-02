@@ -6880,10 +6880,10 @@ Consider:
       });
       console.log('✅ Proposal updated');
 
-      // Reset case back to 'Assigned' so contractor can submit a new proposal
-      console.log('🔄 Resetting case to Assigned status...');
+      // Reset case back to 'In Review' so contractor can submit a new proposal
+      console.log('🔄 Resetting case to In Review status...');
       await storage.updateSmartCase(smartCase.id, {
-        status: 'Assigned'
+        status: 'In Review'
       });
       console.log('✅ Case updated');
 
