@@ -6051,36 +6051,64 @@ Consider:
       const slot3End = new Date(slot3Start);
       slot3End.setMinutes(slot3End.getMinutes() + durationMinutes);
 
+      // Function to check if two time ranges overlap
+      const hasTimeConflict = (start1: Date, end1: Date, start2: Date, end2: Date): boolean => {
+        return start1 < end2 && start2 < end1;
+      };
+
+      // Define proposed slots for checking
+      const proposedSlots = [
+        { number: 1, start: slot1Start, end: slot1End },
+        { number: 2, start: slot2Start, end: slot2End },
+        { number: 3, start: slot3Start, end: slot3End }
+      ];
+
+      // Get all appointments for this org
+      const allAppointments = await storage.getAppointments(smartCase.orgId);
+
+      // Check contractor's calendar availability for all 3 proposed slots
+      const contractorAppointments = allAppointments.filter((apt: any) => {
+        // Filter to only this contractor's appointments
+        return apt.contractorId === contractor.id && 
+               (apt.status === 'scheduled' || apt.status === 'in_progress' || apt.status === 'confirmed' || apt.status === 'pending');
+      });
+
+      const contractorConflictingSlots: number[] = [];
+      for (const proposedSlot of proposedSlots) {
+        for (const apt of contractorAppointments) {
+          if (hasTimeConflict(proposedSlot.start, proposedSlot.end, new Date(apt.scheduledStartAt), new Date(apt.scheduledEndAt))) {
+            contractorConflictingSlots.push(proposedSlot.number);
+            console.log(`⚠️ Contractor conflict: Slot ${proposedSlot.number} conflicts with existing appointment ${apt.id}`);
+            break; // One conflict is enough to mark this slot
+          }
+        }
+      }
+
+      // If any slots have contractor conflicts, reject the proposal
+      if (contractorConflictingSlots.length > 0) {
+        const slotText = contractorConflictingSlots.length === 1 ? 'slot' : 'slots';
+        const slotNumbers = contractorConflictingSlots.map(n => `Option ${n}`).join(', ');
+        return res.status(400).json({ 
+          message: `The selected time ${slotNumbers} conflicts with the contractor's existing appointments. Please choose a different time.`,
+          conflictingSlots: contractorConflictingSlots
+        });
+      }
+
       // Check tenant's calendar availability for all 3 proposed slots
       if (smartCase.reporterUserId) {
         const tenantUser = await storage.getUser(smartCase.reporterUserId);
-        
-        // Get all appointments for this org
-        const allAppointments = await storage.getAppointments(smartCase.orgId);
         const tenantAppointments = allAppointments.filter((apt: any) => {
           // Filter to only this tenant's appointments that are scheduled or in progress
           return apt.tenantUserId === tenantUser?.id && 
                  (apt.status === 'scheduled' || apt.status === 'in_progress' || apt.status === 'confirmed');
         });
 
-        // Function to check if two time ranges overlap
-        const hasTimeConflict = (start1: Date, end1: Date, start2: Date, end2: Date): boolean => {
-          return start1 < end2 && start2 < end1;
-        };
-
-        // Check each proposed slot for conflicts
-        const proposedSlots = [
-          { number: 1, start: slot1Start, end: slot1End },
-          { number: 2, start: slot2Start, end: slot2End },
-          { number: 3, start: slot3Start, end: slot3End }
-        ];
-
         const conflictingSlots: number[] = [];
         for (const proposedSlot of proposedSlots) {
           for (const apt of tenantAppointments) {
             if (hasTimeConflict(proposedSlot.start, proposedSlot.end, new Date(apt.scheduledStartAt), new Date(apt.scheduledEndAt))) {
               conflictingSlots.push(proposedSlot.number);
-              console.log(`⚠️ Slot ${proposedSlot.number} conflicts with existing appointment ${apt.id}`);
+              console.log(`⚠️ Tenant conflict: Slot ${proposedSlot.number} conflicts with existing appointment ${apt.id}`);
               break; // One conflict is enough to mark this slot
             }
           }
