@@ -709,7 +709,7 @@ export default function EquipmentManagementModal({
                                         <p className="text-xs text-muted-foreground">{item.description}</p>
                                       </div>
                                       {eq?.selected && (
-                                        <span className="text-xs text-muted-foreground">
+                                        <span className="text-xs font-medium text-blue-600 dark:text-blue-400">
                                           {age} years old
                                         </span>
                                       )}
@@ -722,7 +722,7 @@ export default function EquipmentManagementModal({
                                           <div className="space-y-2">
                                             <div className="flex items-center justify-between text-xs">
                                               <span className="font-medium">Install Year: {eq.installYear}</span>
-                                              <span className="text-muted-foreground">{age}y old</span>
+                                              <span className="font-medium text-blue-600 dark:text-blue-400">{age}y old</span>
                                             </div>
                                             <Slider
                                               value={[eq.installYear]}
