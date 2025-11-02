@@ -823,7 +823,7 @@ export default function EquipmentManagementModal({
                                                           min={0}
                                                           max={maxAge}
                                                           step={1}
-                                                          className="w-full [&>span:first-child]:bg-transparent [&_[role=slider]]:z-20"
+                                                          className="w-full [&>span:first-child]:!bg-transparent [&>span:first-child>span]:!bg-transparent [&_[role=slider]]:z-20"
                                                           data-testid={`slider-year-${item.type}`}
                                                         />
                                                       </div>
