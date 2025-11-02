@@ -98,8 +98,11 @@ export default function TenantRequestPage() {
   });
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isProcessing]);
+    // Only auto-scroll in AI mode when there are actual conversation messages
+    if (submissionMode === "ai" && messages.length > 1) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, isProcessing, submissionMode]);
 
   const handleClassicFormSubmit = async () => {
     if (!classicFormData.title || !classicFormData.description || !classicFormData.propertyId) {
