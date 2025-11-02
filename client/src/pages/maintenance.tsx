@@ -2802,6 +2802,12 @@ function AcceptCaseDialog({
   const [estimatedCost, setEstimatedCost] = useState("");
   const [proposedSlot, setProposedSlot] = useState<{startTime: string; endTime: string; durationMinutes: number; notes: string} | null>(null);
   const { user } = useAuth();
+  
+  // Fetch contractor profile
+  const { data: contractor } = useQuery<any>({
+    queryKey: ['/api/contractors/me'],
+    enabled: isOpen
+  });
 
   const form = useForm<z.infer<typeof proposeSingleSlotSchema>>({
     resolver: zodResolver(proposeSingleSlotSchema),
