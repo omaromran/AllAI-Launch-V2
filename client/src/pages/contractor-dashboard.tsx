@@ -606,7 +606,15 @@ export default function ContractorDashboard() {
 
   const filteredCases = assignedCases.filter(case_ => {
     if (hideClosedCases && case_.status === "Closed") return false;
-    if (statusFilter !== "All" && case_.status !== statusFilter) return false;
+    
+    // Special filter for time change requests
+    if (statusFilter === "Time Change Requested") {
+      const hasCounteredProposal = case_.proposals?.some(p => p.status === 'countered');
+      if (!hasCounteredProposal) return false;
+    } else if (statusFilter !== "All" && case_.status !== statusFilter) {
+      return false;
+    }
+    
     if (typeFilter !== "All" && case_.category !== typeFilter) return false;
     return true;
   });
@@ -617,7 +625,21 @@ export default function ContractorDashboard() {
   const favoritedCases = filteredCases.filter(c => favoriteCases.has(c.id));
 
   const categories = Array.from(new Set(assignedCases.map(c => c.category).filter(Boolean)));
-  const statuses = Array.from(new Set(assignedCases.map(c => c.status).filter(Boolean)));
+  
+  // Build status list with Time Change Requested inserted after "In Review"
+  const existingStatuses = Array.from(new Set(assignedCases.map(c => c.status).filter(Boolean)));
+  const statuses = [...existingStatuses];
+  
+  // Insert "Time Change Requested" after "In Review" if not already present
+  if (!statuses.includes("Time Change Requested")) {
+    const inReviewIndex = statuses.indexOf("In Review");
+    if (inReviewIndex !== -1) {
+      statuses.splice(inReviewIndex + 1, 0, "Time Change Requested");
+    } else {
+      // If no "In Review", add at the beginning
+      statuses.unshift("Time Change Requested");
+    }
+  }
 
   return (
     <div className="min-h-screen bg-background flex">
