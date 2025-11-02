@@ -5718,7 +5718,19 @@ Which property is this for? Let me know and I'll get the right person on it:`;
   app.get('/api/cases/:caseId/proposals', isAuthenticated, async (req: any, res) => {
     try {
       const proposals = await storage.getAppointmentProposals(req.params.caseId);
-      res.json(proposals);
+      
+      // Enrich each proposal with its slots
+      const proposalsWithSlots = await Promise.all(
+        proposals.map(async (proposal: any) => {
+          const slots = await storage.getProposalSlots(proposal.id);
+          return {
+            ...proposal,
+            slots
+          };
+        })
+      );
+      
+      res.json(proposalsWithSlots);
     } catch (error) {
       console.error("Error fetching appointment proposals:", error);
       res.status(500).json({ message: "Failed to fetch appointment proposals" });

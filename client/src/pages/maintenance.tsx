@@ -3309,7 +3309,7 @@ function ProposalsDialog({
             disabled={!selectedSlotId || selectSlotMutation.isPending}
             data-testid="button-confirm-slot"
           >
-            {selectSlotMutation.isPending ? "Confirming..." : "Confirm Selection"}
+            {selectSlotMutation.isPending ? "Confirming..." : "Confirm"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -3451,7 +3451,7 @@ function ProposalCard({
         ) : (
           <div className="border-t pt-4">
             <h4 className="font-semibold text-sm mb-3">Proposed Time:</h4>
-            {proposal.scheduledStartAt && proposal.scheduledEndAt ? (
+            {proposal.slots && proposal.slots.length > 0 ? (
               <div className="space-y-4">
                 <Card className="bg-blue-50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800">
                   <CardContent className="pt-4">
@@ -3460,7 +3460,7 @@ function ProposalCard({
                         <div className="flex items-center space-x-2 mb-1">
                           <CalendarDays className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                           <span className="text-sm font-semibold text-blue-900 dark:text-blue-100">
-                            {new Date(proposal.scheduledStartAt).toLocaleDateString('en-US', { 
+                            {new Date(proposal.slots[0].startTime).toLocaleDateString('en-US', { 
                               weekday: 'long', 
                               month: 'long', 
                               day: 'numeric',
@@ -3469,20 +3469,20 @@ function ProposalCard({
                           </span>
                         </div>
                         <p className="text-sm text-blue-700 dark:text-blue-300 ml-7">
-                          {new Date(proposal.scheduledStartAt).toLocaleTimeString('en-US', { 
+                          {new Date(proposal.slots[0].startTime).toLocaleTimeString('en-US', { 
                             hour: 'numeric', 
                             minute: '2-digit' 
-                          })} - {new Date(proposal.scheduledEndAt).toLocaleTimeString('en-US', { 
+                          })} - {new Date(proposal.slots[0].endTime).toLocaleTimeString('en-US', { 
                             hour: 'numeric', 
                             minute: '2-digit' 
                           })}
                         </p>
                       </div>
                     </div>
-                    {proposal.schedulingNotes && (
+                    {proposal.notes && (
                       <div className="mt-3 pt-3 border-t border-blue-200 dark:border-blue-800">
                         <p className="text-sm font-medium text-blue-900 dark:text-blue-100">Notes</p>
-                        <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">{proposal.schedulingNotes}</p>
+                        <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">{proposal.notes}</p>
                       </div>
                     )}
                   </CardContent>
