@@ -221,6 +221,12 @@ export default function Maintenance() {
     retry: false,
   });
 
+  // Fetch contractor profile for contractor view
+  const { data: contractor } = useQuery<any>({
+    queryKey: ['/api/contractors/me'],
+    enabled: role === 'contractor'
+  });
+
   const { data: entities = [] } = useQuery<OwnershipEntity[]>({
     queryKey: ["/api/entities"],
     retry: false,
@@ -2916,10 +2922,10 @@ function AcceptCaseDialog({
           />
         </div>
 
-        {case_ && user && (
+        {case_ && contractor && (
           <CaseTimePicker
             caseId={case_.id}
-            contractorId={user.id}
+            contractorId={contractor.id}
             estimatedDurationMinutes={aiGuidance?.duration?.estimatedMinutes || 120}
             priority={case_.priority || "Medium"}
             onScheduled={(slot) => setProposedSlot(slot)}
