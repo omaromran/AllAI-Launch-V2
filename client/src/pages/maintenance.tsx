@@ -3018,6 +3018,13 @@ function ProposalsDialog({
     enabled: isOpen && !!case_.id,
   });
 
+  // Auto-select the first slot when proposals load (single slot system)
+  useEffect(() => {
+    if (proposals.length > 0 && proposals[0].slots && proposals[0].slots.length > 0 && !selectedSlotId) {
+      setSelectedSlotId(proposals[0].slots[0].id);
+    }
+  }, [proposals, selectedSlotId]);
+
   // Fetch appointments for scheduled cases
   const { data: appointments = [], isLoading: appointmentsLoading } = useQuery<any[]>({
     queryKey: [`/api/cases/${case_.id}/appointments`],
