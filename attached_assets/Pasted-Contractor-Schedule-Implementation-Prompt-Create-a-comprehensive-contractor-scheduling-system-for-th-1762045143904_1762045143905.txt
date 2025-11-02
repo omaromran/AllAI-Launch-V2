@@ -1,0 +1,144 @@
+Contractor Schedule Implementation Prompt
+Create a comprehensive contractor scheduling system for the AllAI Property Management Platform with the following specifications:
+
+Core Features
+1. Drag-and-Drop Calendar Interface
+
+Weekly calendar view with Monday as the first day of the week
+Time slots from 6 AM to 8 PM (configurable range)
+Each hour displayed as a 40px tall visual box
+Invisible 30-minute droppable zones within each hourly box (top 20px = :00, bottom 20px = :30)
+Support for scheduling at 30-minute intervals (7:00, 7:30, 8:00, 8:30, etc.)
+"Hide Weekends" toggle to show only Monday-Friday
+"Today" button to jump to current week
+Navigation arrows to move between weeks
+2. Job Cards
+
+Rectangular job cards with NO rounded corners (sharp 90° edges to match calendar grid)
+Display: job title, time range (e.g., "12:00 PM - 2:00 PM"), team color coding
+Visual urgency indicators (Low/High/Emergent)
+Multi-day jobs render as continuous gradient blocks spanning multiple days
+Cards should fill time slots completely without gaps
+3. Unscheduled Jobs Panel
+
+Right sidebar showing unscheduled jobs
+Jobs can be dragged from sidebar to calendar or vice versa
+Jobs grouped by team with collapsible sections
+"Add Job" button to create new jobs
+Address details expandable on hover/click
+4. Team Management
+
+Create/edit teams with name, specialty, and custom color
+Team colors use preset palette: Blue (#3b82f6), Green (#22c55e), Purple (#a855f7), Orange (#f97316), Pink (#ec4899), Teal (#14b8a6)
+Specialties: Appliance Repair, Carpentry, Cleaning, Electrical, HVAC, Plumbing, Roofing, etc. (full list of 25+ specialties)
+"Manage Teams" dialog for team CRUD operations
+Critical Technical Implementation Details
+Drag-and-Drop Configuration:
+
+Use @dnd-kit/core library
+Droppable zone IDs use format: day-{dayIndex}-time-{hour}-{minute}
+Example: day-2-time-14-30 = Wednesday at 2:30 PM
+Job positioning formula: topPosition = ((hours - 6) * 40) + (minutes * 40 / 60)
+Job height formula: heightPx = (durationInMinutes * 40) / 60
+Preventing Animation Jiggle (CRITICAL):
+
+Guard transform during drag:
+
+const style = (transform && !isDragging) ? {
+  transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`,
+} : undefined;
+
+This prevents the original job card from moving while the DragOverlay handles the animation.
+
+Prevent duplicate mutations:
+
+const dragMutationInProgress = useRef(false);
+// In handleDragEnd, check flag BEFORE any logic
+if (dragMutationInProgress.current) {
+  setActiveId(null);
+  return;
+}
+// Set flag immediately BEFORE calling mutate (not before validation)
+dragMutationInProgress.current = true;
+updateJobMutation.mutate({...});
+// Reset flag in BOTH onSuccess AND onError
+onSuccess: () => { dragMutationInProgress.current = false; }
+onError: () => { dragMutationInProgress.current = false; }
+
+Optimistic UI updates:
+
+onMutate: async ({ id, data }) => {
+  await queryClient.cancelQueries({ queryKey: ['/api/scheduled-jobs'] });
+  const previousJobs = queryClient.getQueryData(['/api/scheduled-jobs']);
+  
+  queryClient.setQueryData(['/api/scheduled-jobs'], (old) => {
+    return old.map(job => job.id === id ? { ...job, ...data } : job);
+  });
+  
+  return { previousJobs };
+}
+
+NO invalidateQueries in onSettled - use direct cache updates in onSuccess instead:
+
+onSuccess: (data) => {
+  queryClient.setQueryData(['/api/scheduled-jobs'], (old) => {
+    return old.map(job => job.id === data.id ? data : job);
+  });
+}
+
+Database Schema Requirements
+Add the following tables/fields:
+
+Teams table:
+
+id, orgId, name, specialty, color, isActive, createdAt, updatedAt
+ScheduledJobs table:
+
+id, orgId, title, description, teamId, propertyId
+scheduledStartAt (nullable), scheduledEndAt (nullable), isAllDay (boolean)
+status (Unscheduled/Scheduled/In Progress/Completed/Cancelled)
+urgency (Low/High/Emergent)
+address (nullable), notes (nullable)
+durationDays (integer, default 1 for multi-day jobs)
+tenantConfirmed (boolean, not actively used)
+createdAt, updatedAt
+Relations:
+
+ScheduledJobs → Teams (many-to-one)
+ScheduledJobs → Properties (many-to-one, nullable)
+User Experience Requirements
+No tenant confirmation workflow - removed for streamlined scheduling
+Jobs can be freely moved between scheduled/unscheduled states
+When dragging over a time slot, show tooltip: "Wed Oct 29 at 10 AM" or "10:30 AM" for half-hour
+Multi-day jobs display with gradient background and span correct number of columns
+Time labels show "6 AM", "12 PM", "1 PM", etc. (NOT "1" for 1 PM)
+Rectangular job cards (remove all rounded-* classes from card wrapper)
+Additional Features
+Job details dialog showing full address, description, urgency, team, time range
+Properties dropdown when creating jobs (fetch from existing properties API)
+Address details: street address, city, state, contact person, phone, email
+Store time preferences in notes field as JSON for unscheduled jobs
+Calculate durationDays automatically based on start/end date difference
+Styling Requirements
+Use shadcn/ui components throughout
+Hourly boxes: 40px height, light border
+Calendar grid with subtle borders
+Team colors as left border accent on job cards
+Hover effects on droppable zones (bg-primary/20)
+Dark mode support for all elements
+Icons from lucide-react for UI elements
+API Endpoints Needed
+GET /api/teams - List all teams
+POST /api/teams - Create team
+PUT /api/teams/:id - Update team
+GET /api/scheduled-jobs - List all jobs
+POST /api/scheduled-jobs - Create job
+PUT /api/scheduled-jobs/:id - Update job (returns full updated job object)
+DELETE /api/scheduled-jobs/:id - Delete job
+File Structure
+client/src/pages/contractor-schedule.tsx - Main page component (~1800 lines)
+shared/schema.ts - Add teams and scheduledJobs table definitions
+server/storage.ts - Add IStorage interface methods for teams and jobs
+server/routes.ts - Add API endpoints
+Important: This is a complex feature. Focus on getting the drag-and-drop UX smooth first (optimistic updates, mutex guard, transform guarding), then add the multi-day support, team management, and job details.
+
