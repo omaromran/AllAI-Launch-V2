@@ -640,7 +640,15 @@ export default function Maintenance() {
   const filteredProperties = properties || [];
   
   const filteredCases = smartCases?.filter(smartCase => {
-    const statusMatch = statusFilter === "all" || smartCase.status === statusFilter;
+    // Special handling for "Time Change Requested" filter
+    let statusMatch;
+    if (statusFilter === "Time Change Requested") {
+      const hasCounteredProposal = smartCase.proposals?.some((p: any) => p.status === 'countered');
+      statusMatch = hasCounteredProposal;
+    } else {
+      statusMatch = statusFilter === "all" || smartCase.status === statusFilter;
+    }
+    
     const propertyMatch = propertyFilter === "all" || smartCase.propertyId === propertyFilter;
     const categoryMatch = categoryFilter === "all" || smartCase.category === categoryFilter;
     const unitMatch = unitFilter.length === 0 || (smartCase.unitId && unitFilter.includes(smartCase.unitId)) || (unitFilter.includes("common") && !smartCase.unitId);
@@ -983,6 +991,7 @@ export default function Maintenance() {
                   <SelectItem value="all">All Status</SelectItem>
                   <SelectItem value="New">New</SelectItem>
                   <SelectItem value="In Review">In Review</SelectItem>
+                  <SelectItem value="Time Change Requested">Time Change Requested</SelectItem>
                   <SelectItem value="Scheduled">Scheduled</SelectItem>
                   <SelectItem value="In Progress">In Progress</SelectItem>
                   <SelectItem value="On Hold">On Hold</SelectItem>
@@ -1332,8 +1341,10 @@ export default function Maintenance() {
               {currentView === "cards" && (
                 <VisualizationErrorBoundary>
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                  {filteredCases.map((smartCase, index) => (
-                <Card key={smartCase.id} className={`group hover:shadow-lg transition-all duration-200 border border-transparent border-l-4 ${getPriorityBorderClass(smartCase.priority)}`} data-testid={`card-case-${index}`}>
+                  {filteredCases.map((smartCase, index) => {
+                    const hasCounteredProposal = smartCase.proposals?.some((p: any) => p.status === 'countered');
+                    return (
+                <Card key={smartCase.id} className={`group hover:shadow-lg transition-all duration-200 border ${hasCounteredProposal ? 'border-2 border-amber-400' : 'border-transparent'} border-l-4 ${getPriorityBorderClass(smartCase.priority)}`} data-testid={`card-case-${index}`}>
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between">
                       <div className="flex items-start space-x-3 flex-1">
@@ -1360,6 +1371,15 @@ export default function Maintenance() {
                         </div>
                       </div>
                       <div className="flex flex-col items-end space-y-1 flex-shrink-0">
+                        {(() => {
+                          const hasCounteredProposal = smartCase.proposals?.some((p: any) => p.status === 'countered');
+                          return hasCounteredProposal && (
+                            <Badge className="bg-amber-500 hover:bg-amber-600 text-white border-0 font-semibold" data-testid={`badge-time-change-${index}`}>
+                              <Bell className="h-3 w-3 mr-1" />
+                              Time Change Requested
+                            </Badge>
+                          );
+                        })()}
                         {getPriorityBadge(smartCase.priority)}
                         {getStatusBadge(smartCase.status)}
                         <div className="text-xs text-muted-foreground">
@@ -1524,7 +1544,8 @@ export default function Maintenance() {
                     </div>
                   </CardContent>
                 </Card>
-                  ))}
+                    );
+                  })}
                 </div>
                 </VisualizationErrorBoundary>
               )}
