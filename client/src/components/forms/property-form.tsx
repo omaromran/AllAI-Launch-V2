@@ -122,7 +122,7 @@ export default function PropertyForm({ entities, onSubmit, onCancel, isLoading, 
   const [openEquipmentModal, setOpenEquipmentModal] = useState(false);
   
   // Unit Setup subsections
-  const [openUnitDetails, setOpenUnitDetails] = useState(true);
+  const [openUnitDetails, setOpenUnitDetails] = useState(false);
   const [openUnitEquipment, setOpenUnitEquipment] = useState(false);
   const [openUnitNotes, setOpenUnitNotes] = useState(false);
   
