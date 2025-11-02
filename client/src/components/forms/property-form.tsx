@@ -121,6 +121,11 @@ export default function PropertyForm({ entities, onSubmit, onCancel, isLoading, 
   const [openUnits, setOpenUnits] = useState(false);
   const [openEquipmentModal, setOpenEquipmentModal] = useState(false);
   
+  // Unit Setup subsections
+  const [openUnitDetails, setOpenUnitDetails] = useState(true);
+  const [openUnitEquipment, setOpenUnitEquipment] = useState(false);
+  const [openUnitNotes, setOpenUnitNotes] = useState(false);
+  
   // Financial subsections
   const [openPrimaryMortgage, setOpenPrimaryMortgage] = useState(false);
   const [openPropertyValue, setOpenPropertyValue] = useState(false);
@@ -880,13 +885,22 @@ export default function PropertyForm({ entities, onSubmit, onCancel, isLoading, 
             {form.watch("type") !== "Residential Building" && form.watch("type") !== "Commercial Building" && (
               <div className="space-y-3">
                 {/* 1. Unit Details */}
-                <Card className="border-l-4 border-l-blue-500">
-                  <CardHeader className="p-4">
-                    <h4 className="text-sm font-medium">Unit Details</h4>
-                    <p className="text-xs text-muted-foreground mt-1">Basic information about this unit</p>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Collapsible open={openUnitDetails} onOpenChange={setOpenUnitDetails}>
+                  <Card className="border-l-4 border-l-blue-500">
+                    <CollapsibleTrigger asChild>
+                      <CardHeader className="p-4 cursor-pointer hover:bg-muted/50 transition-colors">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <h4 className="text-sm font-medium">Unit Details</h4>
+                            <p className="text-xs text-muted-foreground mt-1">Basic information about this unit</p>
+                          </div>
+                          <ChevronDown className={`h-4 w-4 transition-transform ${openUnitDetails ? 'transform rotate-180' : ''}`} />
+                        </div>
+                      </CardHeader>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <CardContent className="pt-0">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
                     name="defaultUnit.label"
@@ -1016,56 +1030,80 @@ export default function PropertyForm({ entities, onSubmit, onCancel, isLoading, 
                       </FormItem>
                     )}
                   />
-                    </div>
-                  </CardContent>
-                </Card>
+                        </div>
+                      </CardContent>
+                    </CollapsibleContent>
+                  </Card>
+                </Collapsible>
 
                 {/* 2. Equipment */}
-                <Card className="border-l-4 border-l-blue-500">
-                  <CardHeader className="p-4">
-                    <h4 className="text-sm font-medium">Equipment</h4>
-                    <p className="text-xs text-muted-foreground mt-1">Track HVAC, appliances, and fixtures for maintenance insights</p>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleAddEquipment}
-                      className="w-full border-blue-300 dark:border-blue-700 hover:bg-blue-100 dark:hover:bg-blue-900"
-                      data-testid="button-add-equipment"
-                    >
-                      <Wrench className="h-3 w-3 mr-1" />
-                      Add Equipment
-                    </Button>
-                  </CardContent>
-                </Card>
+                <Collapsible open={openUnitEquipment} onOpenChange={setOpenUnitEquipment}>
+                  <Card className="border-l-4 border-l-blue-500">
+                    <CollapsibleTrigger asChild>
+                      <CardHeader className="p-4 cursor-pointer hover:bg-muted/50 transition-colors">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <h4 className="text-sm font-medium">Equipment</h4>
+                            <p className="text-xs text-muted-foreground mt-1">Track HVAC, appliances, and fixtures for maintenance insights</p>
+                          </div>
+                          <ChevronDown className={`h-4 w-4 transition-transform ${openUnitEquipment ? 'transform rotate-180' : ''}`} />
+                        </div>
+                      </CardHeader>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <CardContent className="pt-0">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleAddEquipment}
+                          className="w-full border-blue-300 dark:border-blue-700 hover:bg-blue-100 dark:hover:bg-blue-900"
+                          data-testid="button-add-equipment"
+                        >
+                          <Wrench className="h-3 w-3 mr-1" />
+                          Add Equipment
+                        </Button>
+                      </CardContent>
+                    </CollapsibleContent>
+                  </Card>
+                </Collapsible>
 
                 {/* 3. Notes */}
-                <Card className="border-l-4 border-l-blue-500">
-                  <CardHeader className="p-4">
-                    <h4 className="text-sm font-medium">Notes</h4>
-                    <p className="text-xs text-muted-foreground mt-1">Additional information about this unit</p>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    <FormField
-                      control={form.control}
-                      name="defaultUnit.notes"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormControl>
-                            <Textarea 
-                              placeholder="Notes about this unit..." 
-                              {...field}
-                              data-testid="textarea-unit-notes" 
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </CardContent>
-                </Card>
+                <Collapsible open={openUnitNotes} onOpenChange={setOpenUnitNotes}>
+                  <Card className="border-l-4 border-l-blue-500">
+                    <CollapsibleTrigger asChild>
+                      <CardHeader className="p-4 cursor-pointer hover:bg-muted/50 transition-colors">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <h4 className="text-sm font-medium">Notes</h4>
+                            <p className="text-xs text-muted-foreground mt-1">Additional information about this unit</p>
+                          </div>
+                          <ChevronDown className={`h-4 w-4 transition-transform ${openUnitNotes ? 'transform rotate-180' : ''}`} />
+                        </div>
+                      </CardHeader>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <CardContent className="pt-0">
+                        <FormField
+                          control={form.control}
+                          name="defaultUnit.notes"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormControl>
+                                <Textarea 
+                                  placeholder="Notes about this unit..." 
+                                  {...field}
+                                  data-testid="textarea-unit-notes" 
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </CardContent>
+                    </CollapsibleContent>
+                  </Card>
+                </Collapsible>
               </div>
             )}
             
