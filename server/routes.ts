@@ -4178,7 +4178,7 @@ Respond with valid JSON: {"tldr": "summary", "bullets": ["facts"], "actions": [{
       const enrichedCases = await Promise.all(contractorCases.map(async (case_: any) => {
         const property = case_.propertyId ? await storage.getProperty(case_.propertyId) : null;
         const unit = case_.unitId ? await storage.getUnit(case_.unitId) : null;
-        const proposals = await storage.getProposalsForCase(case_.id);
+        const proposals = await storage.getAppointmentProposals(case_.id);
         
         return {
           ...case_,
