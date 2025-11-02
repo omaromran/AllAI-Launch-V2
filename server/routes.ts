@@ -6211,9 +6211,9 @@ Consider:
             const tenantEmail = reporterUser?.email || '';
             await notificationService.notifyTenant(
               {
-                message: `Contractor ${contractor.name} has proposed 3 time slots for your maintenance request: ${smartCase.title}. Cost: $${cost}. Please select your preferred time.`,
+                message: `Contractor ${contractor.name} has proposed an appointment time for your maintenance request: ${smartCase.title}. Cost: $${cost}. Please review and confirm.`,
                 type: 'proposal_submitted',
-                subject: 'Action Required: Select Appointment Time',
+                subject: 'Action Required: Confirm Appointment Time',
                 title: 'Choose Your Appointment',
                 caseId: smartCase.id,
                 orgId: smartCase.orgId
@@ -6256,9 +6256,9 @@ Consider:
             const tenantEmail = reporterUser?.email || '';
             await notificationService.notifyTenant(
               {
-                message: `Contractor ${contractor.name} has proposed 3 time slots for your maintenance request: ${smartCase.title}. Cost: $${cost}. Please select your preferred time.`,
+                message: `Contractor ${contractor.name} has proposed an appointment time for your maintenance request: ${smartCase.title}. Cost: $${cost}. Please review and confirm.`,
                 type: 'proposal_submitted',
-                subject: 'Action Required: Select Appointment Time',
+                subject: 'Action Required: Confirm Appointment Time',
                 title: 'Choose Your Appointment',
                 caseId: smartCase.id,
                 orgId: smartCase.orgId
@@ -6278,9 +6278,9 @@ Consider:
             const tenantEmail = reporterUser?.email || '';
             await notificationService.notifyTenant(
               {
-                message: `Contractor ${contractor.name} has proposed 3 time slots for your maintenance request: ${smartCase.title}. Cost: $${cost}. Please select your preferred time.`,
+                message: `Contractor ${contractor.name} has proposed an appointment time for your maintenance request: ${smartCase.title}. Cost: $${cost}. Please review and confirm.`,
                 type: 'proposal_submitted',
-                subject: 'Action Required: Select Appointment Time',
+                subject: 'Action Required: Confirm Appointment Time',
                 title: 'Choose Your Appointment',
                 caseId: smartCase.id,
                 orgId: smartCase.orgId
@@ -6687,9 +6687,9 @@ Consider:
         
         await notificationService.notifyTenant(
           {
-            message: `Contractor ${contractor?.name || 'Unknown'} has proposed 3 time slots for your maintenance request: ${smartCase.title}. Cost: $${cost}. Please select your preferred time.`,
+            message: `Contractor ${contractor?.name || 'Unknown'} has proposed an appointment time for your maintenance request: ${smartCase.title}. Cost: $${cost}. Please review and confirm.`,
             type: 'proposal_submitted',
-            subject: 'Action Required: Select Appointment Time',
+            subject: 'Action Required: Confirm Appointment Time',
             title: 'Choose Your Appointment',
             caseId: smartCase.id,
             orgId: smartCase.orgId
