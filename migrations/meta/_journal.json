@@ -8,6 +8,13 @@
       "when": 1762008213934,
       "tag": "0000_slippery_red_shift",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1762117430287,
+      "tag": "0001_wandering_vampiro",
+      "breakpoints": true
     }
   ]
 }

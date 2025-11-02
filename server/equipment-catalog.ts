@@ -13,6 +13,43 @@ export interface EquipmentDefinition {
   description: string;
 }
 
+// Roof material specific configurations
+export interface RoofMaterialConfig {
+  type: 'asphalt_shingles' | 'flat_rubber' | 'metal';
+  displayName: string;
+  defaultLifespanYears: number;
+  lifespanRange: { min: number; max: number };
+  climateAdjustment: { cold: number; hot: number };
+  description: string;
+}
+
+export const ROOF_MATERIALS: Record<string, RoofMaterialConfig> = {
+  asphalt_shingles: {
+    type: 'asphalt_shingles',
+    displayName: 'Asphalt Shingles',
+    defaultLifespanYears: 20,
+    lifespanRange: { min: 15, max: 30 },
+    climateAdjustment: { cold: -2, hot: -2 },
+    description: '3-tab and architectural shingles - most common residential roofing'
+  },
+  flat_rubber: {
+    type: 'flat_rubber',
+    displayName: 'Flat/TPO/EPDM Rubber',
+    defaultLifespanYears: 30,
+    lifespanRange: { min: 20, max: 40 },
+    climateAdjustment: { cold: -2, hot: -1 },
+    description: 'Rubber membrane roofing for flat or low-slope roofs'
+  },
+  metal: {
+    type: 'metal',
+    displayName: 'Metal Roofing',
+    defaultLifespanYears: 50,
+    lifespanRange: { min: 40, max: 70 },
+    climateAdjustment: { cold: 0, hot: 0 },
+    description: 'Standing seam or metal panels - longest lasting option'
+  }
+};
+
 // Cold climate states (shorter roof life, harder on equipment)
 export const COLD_CLIMATE_STATES = ['AK', 'MN', 'ND', 'SD', 'WI', 'MI', 'ME', 'VT', 'NH', 'NY', 'MT', 'WY'];
 
@@ -23,12 +60,12 @@ export const EQUIPMENT_CATALOG: EquipmentDefinition[] = [
   // CRITICAL - Property damage risk, use conservative lifespans
   {
     type: 'roof',
-    displayName: 'Roof/Shingles',
+    displayName: 'Roof',
     category: 'critical',
-    defaultLifespanYears: 18,
-    lifespanRange: { min: 10, max: 50 },
-    climateAdjustment: { cold: -2, hot: -1 },
-    description: 'Asphalt shingles - failures can cause water damage',
+    defaultLifespanYears: 20, // Defaults to asphalt shingles
+    lifespanRange: { min: 15, max: 70 }, // Range covers all roof types
+    climateAdjustment: { cold: -2, hot: -2 },
+    description: 'Roof system - failures can cause water damage (select material for accurate estimates)',
   },
   {
     type: 'water_heater',
@@ -161,15 +198,44 @@ export function getEquipmentDefinition(type: string): EquipmentDefinition | unde
 }
 
 /**
+ * Get roof material configuration
+ */
+export function getRoofMaterialConfig(roofMaterial?: string): RoofMaterialConfig {
+  return ROOF_MATERIALS[roofMaterial || 'asphalt_shingles'] || ROOF_MATERIALS.asphalt_shingles;
+}
+
+/**
+ * Get lifespan range for equipment (handles roof materials)
+ */
+export function getLifespanRange(equipmentType: string, roofMaterial?: string): { min: number; max: number } {
+  if (equipmentType === 'roof' && roofMaterial) {
+    const config = getRoofMaterialConfig(roofMaterial);
+    return config.lifespanRange;
+  }
+  
+  const definition = getEquipmentDefinition(equipmentType);
+  return definition?.lifespanRange || { min: 10, max: 20 };
+}
+
+/**
  * Calculate adjusted lifespan based on climate
  */
 export function calculateAdjustedLifespan(
   equipmentType: string,
   propertyState: string,
-  useClimateAdjustment: boolean = true
+  useClimateAdjustment: boolean = true,
+  roofMaterial?: string
 ): number {
-  const definition = getEquipmentDefinition(equipmentType);
-  if (!definition) return 10; // Default fallback
+  let definition: { defaultLifespanYears: number; climateAdjustment: { cold: number; hot: number } };
+  
+  // Use roof material config if this is a roof
+  if (equipmentType === 'roof' && roofMaterial) {
+    definition = getRoofMaterialConfig(roofMaterial);
+  } else {
+    const equipDef = getEquipmentDefinition(equipmentType);
+    if (!equipDef) return 10; // Default fallback
+    definition = equipDef;
+  }
 
   let lifespan = definition.defaultLifespanYears;
 
@@ -192,8 +258,9 @@ export function calculateReplacementYear(
   equipmentType: string,
   propertyState: string,
   customLifespanYears?: number,
-  useClimateAdjustment: boolean = true
+  useClimateAdjustment: boolean = true,
+  roofMaterial?: string
 ): number {
-  const lifespan = customLifespanYears || calculateAdjustedLifespan(equipmentType, propertyState, useClimateAdjustment);
+  const lifespan = customLifespanYears || calculateAdjustedLifespan(equipmentType, propertyState, useClimateAdjustment, roofMaterial);
   return installYear + lifespan;
 }

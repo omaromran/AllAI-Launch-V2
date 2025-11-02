@@ -1254,6 +1254,7 @@ export const equipment = pgTable("equipment", {
   
   // Equipment details
   equipmentType: varchar("equipment_type").notNull(), // roof, water_heater, hvac, etc.
+  roofMaterial: varchar("roof_material"), // For roof type only: asphalt_shingles, flat_rubber, metal
   installYear: integer("install_year").notNull(),
   manufacturer: varchar("manufacturer"),
   model: varchar("model"),

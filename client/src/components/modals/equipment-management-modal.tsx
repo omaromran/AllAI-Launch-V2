@@ -46,7 +46,14 @@ interface EquipmentFormData {
   replacementCost?: number; // Optional estimated replacement cost
   manufacturer?: string; // Brand/manufacturer name
   model?: string; // Model number/name
+  roofMaterial?: string; // For roof type only: asphalt_shingles, flat_rubber, metal
 }
+
+const ROOF_MATERIALS = [
+  { value: 'asphalt_shingles', label: 'Asphalt Shingles', range: '15-30 years' },
+  { value: 'flat_rubber', label: 'Flat/TPO/EPDM Rubber', range: '20-40 years' },
+  { value: 'metal', label: 'Metal Roofing', range: '40-70 years' },
+];
 
 interface EquipmentManagementModalProps {
   open: boolean;
@@ -175,6 +182,7 @@ export default function EquipmentManagementModal({
             selected: false,
             installYear: currentYear - Math.floor(def.defaultLifespanYears / 2),
             customLifespan: undefined,
+            roofMaterial: def.type === 'roof' ? 'asphalt_shingles' : undefined,
           };
         });
         setEquipmentData(initialData);
@@ -211,6 +219,7 @@ export default function EquipmentManagementModal({
           replacementCost: eq.replacementCost ? parseFloat(eq.replacementCost as any) : undefined, // Parse decimal to number
           manufacturer: eq.manufacturer ?? undefined,
           model: eq.model ?? undefined,
+          roofMaterial: eq.roofMaterial ?? (eq.equipmentType === 'roof' ? 'asphalt_shingles' : undefined),
         };
       });
 
@@ -222,6 +231,7 @@ export default function EquipmentManagementModal({
             selected: false,
             installYear: currentYear - Math.floor(def.defaultLifespanYears / 2),
             customLifespan: undefined,
+            roofMaterial: def.type === 'roof' ? 'asphalt_shingles' : undefined,
           };
         }
       });
@@ -237,6 +247,7 @@ export default function EquipmentManagementModal({
           selected: false,
           installYear: currentYear - Math.floor(def.defaultLifespanYears / 2),
           customLifespan: undefined,
+          roofMaterial: def.type === 'roof' ? 'asphalt_shingles' : undefined,
         };
       });
 
@@ -264,6 +275,7 @@ export default function EquipmentManagementModal({
             replacementCost: eq.replacementCost,
             manufacturer: eq.manufacturer,
             model: eq.model,
+            roofMaterial: eq.roofMaterial,
           };
           
           onAddPendingEquipment(pendingEquipmentItem);
@@ -311,6 +323,7 @@ export default function EquipmentManagementModal({
           replacementCost: eq.replacementCost,
           manufacturer: eq.manufacturer,
           model: eq.model,
+          roofMaterial: eq.roofMaterial,
         };
 
         if (existing) {
@@ -355,13 +368,23 @@ export default function EquipmentManagementModal({
   });
 
   const toggleEquipment = (type: string) => {
-    setEquipmentData(prev => ({
-      ...prev,
-      [type]: {
-        ...prev[type],
-        selected: !prev[type]?.selected,
-      },
-    }));
+    setEquipmentData(prev => {
+      const isNowSelected = !prev[type]?.selected;
+      const updates: Partial<EquipmentFormData> = { selected: isNowSelected };
+      
+      // Initialize roofMaterial to asphalt_shingles when roof is selected
+      if (type === 'roof' && isNowSelected && !prev[type]?.roofMaterial) {
+        updates.roofMaterial = 'asphalt_shingles';
+      }
+      
+      return {
+        ...prev,
+        [type]: {
+          ...prev[type],
+          ...updates,
+        },
+      };
+    });
   };
 
   const updateInstallYear = (type: string, year: number) => {
@@ -421,6 +444,16 @@ export default function EquipmentManagementModal({
       [type]: {
         ...prev[type],
         model: model || undefined,
+      },
+    }));
+  };
+
+  const updateRoofMaterial = (type: string, roofMaterial: string) => {
+    setEquipmentData(prev => ({
+      ...prev,
+      [type]: {
+        ...prev[type],
+        roofMaterial: roofMaterial || undefined,
       },
     }));
   };
@@ -773,6 +806,33 @@ export default function EquipmentManagementModal({
                                             </div>
                                           </div>
                                         </div>
+                                        
+                                        {/* Roof Material Section (only for roof equipment) */}
+                                        {item.type === 'roof' && (
+                                          <div className="mt-3">
+                                            <Label className="text-xs font-medium mb-2 block">
+                                              Roof Material Type
+                                            </Label>
+                                            <Select
+                                              value={eq.roofMaterial || 'asphalt_shingles'}
+                                              onValueChange={(value) => updateRoofMaterial(item.type, value)}
+                                            >
+                                              <SelectTrigger data-testid={`select-roof-material-${item.type}`}>
+                                                <SelectValue />
+                                              </SelectTrigger>
+                                              <SelectContent>
+                                                {ROOF_MATERIALS.map((material) => (
+                                                  <SelectItem key={material.value} value={material.value}>
+                                                    <div className="flex flex-col">
+                                                      <span className="font-medium">{material.label}</span>
+                                                      <span className="text-xs text-muted-foreground">Suggested: {material.range}</span>
+                                                    </div>
+                                                  </SelectItem>
+                                                ))}
+                                              </SelectContent>
+                                            </Select>
+                                          </div>
+                                        )}
                                         
                                         {/* Manufacturer and Model Section */}
                                         <div className="mt-3 grid grid-cols-2 gap-4">
