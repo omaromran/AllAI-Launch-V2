@@ -781,8 +781,9 @@ export default function EquipmentManagementModal({
                                             </div>
                                             {(() => {
                                               const expectedLifespan = eq.customLifespan || adjustedLifespan.defaultYears;
-                                              const maxAge = Math.max(expectedLifespan * 1.5, age + 5, 80); // Max slider range
-                                              const lifespanMarkPosition = (expectedLifespan / maxAge) * 100;
+                                              // Set max age so expected lifespan is at 80% mark
+                                              const maxAge = Math.ceil(expectedLifespan / 0.8);
+                                              const lifespanMarkPosition = 80; // Always at 80%
                                               const agePercentage = (age / maxAge) * 100;
                                               const isOverdue = age > expectedLifespan;
                                               
@@ -793,25 +794,19 @@ export default function EquipmentManagementModal({
                                                     <div className="relative flex w-full touch-none select-none items-center">
                                                       {/* Background track */}
                                                       <div className="relative h-2 w-full rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700">
-                                                        {/* Blue fill up to expected lifespan */}
+                                                        {/* Blue or red fill based on whether it's overdue */}
                                                         <div
-                                                          className="absolute h-full left-0 bg-blue-500 dark:bg-blue-600 transition-all duration-300"
-                                                          style={{ width: `${Math.min(agePercentage, lifespanMarkPosition)}%` }}
+                                                          className={`absolute h-full left-0 transition-all duration-300 ${
+                                                            isOverdue 
+                                                              ? 'bg-red-500 dark:bg-red-600' 
+                                                              : 'bg-blue-500 dark:bg-blue-600'
+                                                          }`}
+                                                          style={{ width: `${agePercentage}%` }}
                                                         />
-                                                        {/* Red fill beyond expected lifespan */}
-                                                        {isOverdue && (
-                                                          <div
-                                                            className="absolute h-full bg-red-500 dark:bg-red-600 transition-all duration-300"
-                                                            style={{ 
-                                                              left: `${lifespanMarkPosition}%`,
-                                                              width: `${agePercentage - lifespanMarkPosition}%` 
-                                                            }}
-                                                          />
-                                                        )}
-                                                        {/* Expected lifespan marker line */}
+                                                        {/* Expected lifespan marker line at 80% */}
                                                         <div
                                                           className="absolute h-full w-0.5 bg-gray-800 dark:bg-gray-300 z-10"
-                                                          style={{ left: `${lifespanMarkPosition}%` }}
+                                                          style={{ left: '80%' }}
                                                         />
                                                       </div>
                                                       {/* Actual slider overlaid */}
@@ -831,7 +826,7 @@ export default function EquipmentManagementModal({
                                                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                                                     <span>0y (new)</span>
                                                     <span>Expected: {expectedLifespan}y</span>
-                                                    <span>{Math.round(maxAge)}y (max)</span>
+                                                    <span>{maxAge}y (max)</span>
                                                   </div>
                                                   {isOverdue && (
                                                     <p className="text-xs text-red-600 dark:text-red-400">
