@@ -792,9 +792,9 @@ export default function EquipmentManagementModal({
                                                     <div className="relative flex w-full touch-none select-none items-center">
                                                       {/* Background track with age visualization */}
                                                       <div className="relative h-2 w-full rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700">
-                                                        {/* Age progress fill */}
+                                                        {/* Age progress fill - fills from RIGHT to show older equipment has more fill */}
                                                         <div
-                                                          className={`absolute h-full transition-all duration-300 ${
+                                                          className={`absolute h-full right-0 transition-all duration-300 ${
                                                             isOverdue 
                                                               ? 'bg-red-500 dark:bg-red-600' 
                                                               : 'bg-blue-500 dark:bg-blue-600'
