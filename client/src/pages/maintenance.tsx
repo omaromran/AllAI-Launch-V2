@@ -3106,6 +3106,29 @@ function ProposalsDialog({
     },
   });
 
+  // Mutation to request a different time (tenant only)
+  const requestDifferentTimeMutation = useMutation({
+    mutationFn: async ({ proposalId, reason }: { proposalId: string; reason?: string }) => {
+      return await apiRequest("POST", `/api/proposals/${proposalId}/request-different-time`, { reason });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Request Sent",
+        description: "The contractor will be notified to propose a different time.",
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/cases'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/cases/${case_.id}/proposals`] });
+      onClose();
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to send request",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSelectSlot = () => {
     if (selectedSlotId) {
       selectSlotMutation.mutate(selectedSlotId);
@@ -3224,8 +3247,10 @@ function ProposalsDialog({
                           onSelectSlot={setSelectedSlotId}
                           onApprove={approveProposalMutation.mutate}
                           onDeny={denyProposalMutation.mutate}
+                          onRequestDifferentTime={requestDifferentTimeMutation.mutate}
                           isApprovePending={approveProposalMutation.isPending}
                           isDenyPending={denyProposalMutation.isPending}
+                          isRequestDifferentTimePending={requestDifferentTimeMutation.isPending}
                         />
                       ))}
                     </div>
@@ -3301,8 +3326,10 @@ function ProposalsDialog({
                 onSelectSlot={setSelectedSlotId}
                 onApprove={approveProposalMutation.mutate}
                 onDeny={denyProposalMutation.mutate}
+                onRequestDifferentTime={requestDifferentTimeMutation.mutate}
                 isApprovePending={approveProposalMutation.isPending}
                 isDenyPending={denyProposalMutation.isPending}
+                isRequestDifferentTimePending={requestDifferentTimeMutation.isPending}
               />
             ))}
           </div>
@@ -3337,8 +3364,10 @@ function ProposalCard({
   onSelectSlot,
   onApprove,
   onDeny,
+  onRequestDifferentTime,
   isApprovePending,
-  isDenyPending
+  isDenyPending,
+  isRequestDifferentTimePending
 }: {
   proposal: any;
   proposalIndex: number;
@@ -3346,11 +3375,15 @@ function ProposalCard({
   onSelectSlot: (slotId: string) => void;
   onApprove?: (proposalId: string) => void;
   onDeny?: (data: { proposalId: string; reason: string }) => void;
+  onRequestDifferentTime?: (data: { proposalId: string; reason?: string }) => void;
   isApprovePending?: boolean;
   isDenyPending?: boolean;
+  isRequestDifferentTimePending?: boolean;
 }) {
   const [denyReason, setDenyReason] = useState("");
   const [showDenyInput, setShowDenyInput] = useState(false);
+  const [showRequestDifferentTime, setShowRequestDifferentTime] = useState(false);
+  const [requestReason, setRequestReason] = useState("");
 
   // Calculate duration from scheduledStartAt and scheduledEndAt
   const durationMinutes = proposal.scheduledStartAt && proposal.scheduledEndAt
@@ -3500,22 +3533,67 @@ function ProposalCard({
                   </CardContent>
                 </Card>
                 
-                <div className="flex gap-2">
-                  <Button
-                    onClick={() => onSelectSlot(proposal.slots[0].id)}
-                    className="flex-1 bg-green-600 hover:bg-green-700"
-                    data-testid={`button-approve-time-${proposalIndex}`}
-                  >
-                    Approve Time
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="flex-1"
-                    data-testid={`button-request-different-time-${proposalIndex}`}
-                  >
-                    Request Different Time
-                  </Button>
-                </div>
+                {!showRequestDifferentTime ? (
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={() => onSelectSlot(proposal.slots[0].id)}
+                      className="flex-1 bg-green-600 hover:bg-green-700"
+                      data-testid={`button-approve-time-${proposalIndex}`}
+                    >
+                      Approve Time
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => setShowRequestDifferentTime(true)}
+                      data-testid={`button-request-different-time-${proposalIndex}`}
+                    >
+                      Request Different Time
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-3 border-t pt-3">
+                    <div>
+                      <label className="text-sm font-medium mb-1 block">
+                        Why do you need a different time? (Optional)
+                      </label>
+                      <Textarea
+                        value={requestReason}
+                        onChange={(e) => setRequestReason(e.target.value)}
+                        placeholder="e.g., This time doesn't work for me. Can you propose an afternoon slot?"
+                        className="mt-1"
+                        rows={3}
+                        data-testid={`input-request-reason-${proposalIndex}`}
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        onClick={() => {
+                          onRequestDifferentTime?.({ proposalId: proposal.id, reason: requestReason });
+                          setShowRequestDifferentTime(false);
+                          setRequestReason("");
+                        }}
+                        disabled={isRequestDifferentTimePending}
+                        variant="default"
+                        className="flex-1"
+                        data-testid={`button-confirm-request-${proposalIndex}`}
+                      >
+                        {isRequestDifferentTimePending ? "Sending..." : "Send Request"}
+                      </Button>
+                      <Button
+                        onClick={() => {
+                          setShowRequestDifferentTime(false);
+                          setRequestReason("");
+                        }}
+                        variant="outline"
+                        className="flex-1"
+                        data-testid={`button-cancel-request-${proposalIndex}`}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="text-center py-4 text-muted-foreground">

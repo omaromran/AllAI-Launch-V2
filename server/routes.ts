@@ -6840,6 +6840,72 @@ Consider:
     }
   });
 
+  // Tenant requests a different time for a proposal
+  app.post('/api/proposals/:proposalId/request-different-time', isAuthenticated, async (req: any, res) => {
+    try {
+      const proposalId = req.params.proposalId;
+      const userId = req.user.claims.sub;
+      const { reason } = req.body;
+      
+      const proposal = await storage.getAppointmentProposal(proposalId);
+      if (!proposal) {
+        return res.status(404).json({ message: "Proposal not found" });
+      }
+
+      const smartCase = await storage.getSmartCase(proposal.caseId);
+      if (!smartCase) {
+        return res.status(404).json({ message: "Case not found" });
+      }
+
+      // Authorization: Verify user is the tenant who reported the case
+      if (smartCase.reporterUserId !== userId) {
+        return res.status(403).json({ message: "Only the tenant can request a different time" });
+      }
+
+      // Verify proposal is in pending status (awaiting tenant selection)
+      if (proposal.status !== 'pending') {
+        return res.status(400).json({ message: "This proposal cannot be modified" });
+      }
+
+      // Update proposal status to 'countered'
+      await storage.updateAppointmentProposal(proposalId, {
+        status: 'countered',
+        tenantCounterReason: reason || 'Tenant requested a different time'
+      });
+
+      // Reset case back to 'Assigned' so contractor can submit a new proposal
+      await storage.updateSmartCase(smartCase.id, {
+        status: 'Assigned'
+      });
+
+      // Notify contractor that tenant requested a different time
+      const { notificationService } = await import('./notificationService');
+      const contractor = await storage.getContractor(proposal.contractorId);
+      const property = await storage.getProperty(smartCase.propertyId);
+      
+      const reasonText = reason 
+        ? `\n\nTenant's message: "${reason}"`
+        : '';
+      
+      await notificationService.notifyContractor({
+        message: `The tenant has requested a different time for "${smartCase.title}" at ${property?.address || 'the property'}. Please submit a new proposal with alternative times.${reasonText}`,
+        type: 'proposal_countered',
+        title: 'Different Time Requested',
+        subject: 'Tenant Needs Different Appointment Time',
+        caseId: smartCase.id,
+        orgId: smartCase.orgId
+      }, proposal.contractorId, smartCase.orgId);
+
+      res.json({ 
+        success: true, 
+        message: "Request sent successfully. The contractor will propose a different time."
+      });
+    } catch (error) {
+      console.error("Error requesting different time:", error);
+      res.status(500).json({ message: "Failed to send request" });
+    }
+  });
+
   // Get available time slots from Google Calendar
   app.get('/api/availability/slots', isAuthenticated, async (req: any, res) => {
     try {

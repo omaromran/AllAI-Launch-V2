@@ -1090,6 +1090,9 @@ export const appointmentProposals = pgTable("appointment_proposals", {
   adminApprovedAt: timestamp("admin_approved_at"),
   adminDenialReason: text("admin_denial_reason"),
   
+  // Tenant counter-offer tracking (when tenant requests different time)
+  tenantCounterReason: text("tenant_counter_reason"),
+  
   expiresAt: timestamp("expires_at"), // Proposals expire after 48 hours
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
