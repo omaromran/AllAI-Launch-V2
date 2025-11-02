@@ -2998,18 +2998,21 @@ function ProposalsDialog({
   const { toast } = useToast();
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [showReschedule, setShowReschedule] = useState(false);
+  const [showRequestDifferentTime, setShowRequestDifferentTime] = useState(false);
 
   // Reset reschedule state when dialog opens/closes or case changes
   useEffect(() => {
     if (!isOpen) {
       setShowReschedule(false);
       setSelectedSlotId(null);
+      setShowRequestDifferentTime(false);
     }
   }, [isOpen]);
 
   useEffect(() => {
     setShowReschedule(false);
     setSelectedSlotId(null);
+    setShowRequestDifferentTime(false);
   }, [case_.id]);
 
   // Fetch proposals for this case
@@ -3251,6 +3254,8 @@ function ProposalsDialog({
                           isApprovePending={approveProposalMutation.isPending}
                           isDenyPending={denyProposalMutation.isPending}
                           isRequestDifferentTimePending={requestDifferentTimeMutation.isPending}
+                          showRequestDifferentTime={showRequestDifferentTime}
+                          setShowRequestDifferentTime={setShowRequestDifferentTime}
                         />
                       ))}
                     </div>
@@ -3330,27 +3335,31 @@ function ProposalsDialog({
                 isApprovePending={approveProposalMutation.isPending}
                 isDenyPending={denyProposalMutation.isPending}
                 isRequestDifferentTimePending={requestDifferentTimeMutation.isPending}
+                showRequestDifferentTime={showRequestDifferentTime}
+                setShowRequestDifferentTime={setShowRequestDifferentTime}
               />
             ))}
           </div>
         )}
 
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={onClose}
-            data-testid="button-cancel-proposals"
-          >
-            Cancel
-          </Button>
-          <Button
-            onClick={handleSelectSlot}
-            disabled={!selectedSlotId || selectSlotMutation.isPending}
-            data-testid="button-confirm-slot"
-          >
-            {selectSlotMutation.isPending ? "Confirming..." : "Confirm"}
-          </Button>
-        </DialogFooter>
+        {!showRequestDifferentTime && (
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={onClose}
+              data-testid="button-cancel-proposals"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSelectSlot}
+              disabled={!selectedSlotId || selectSlotMutation.isPending}
+              data-testid="button-confirm-slot"
+            >
+              {selectSlotMutation.isPending ? "Confirming..." : "Confirm"}
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -3367,7 +3376,9 @@ function ProposalCard({
   onRequestDifferentTime,
   isApprovePending,
   isDenyPending,
-  isRequestDifferentTimePending
+  isRequestDifferentTimePending,
+  showRequestDifferentTime,
+  setShowRequestDifferentTime
 }: {
   proposal: any;
   proposalIndex: number;
@@ -3379,10 +3390,11 @@ function ProposalCard({
   isApprovePending?: boolean;
   isDenyPending?: boolean;
   isRequestDifferentTimePending?: boolean;
+  showRequestDifferentTime: boolean;
+  setShowRequestDifferentTime: (show: boolean) => void;
 }) {
   const [denyReason, setDenyReason] = useState("");
   const [showDenyInput, setShowDenyInput] = useState(false);
-  const [showRequestDifferentTime, setShowRequestDifferentTime] = useState(false);
   const [requestReason, setRequestReason] = useState("");
 
   // Calculate duration from scheduledStartAt and scheduledEndAt
@@ -3555,16 +3567,19 @@ function ProposalCard({
                   <div className="space-y-3 border-t pt-3">
                     <div>
                       <label className="text-sm font-medium mb-1 block">
-                        Why do you need a different time? (Optional)
+                        What times work best for you?
                       </label>
                       <Textarea
                         value={requestReason}
                         onChange={(e) => setRequestReason(e.target.value)}
-                        placeholder="e.g., This time doesn't work for me. Can you propose an afternoon slot?"
+                        placeholder="e.g., I'm available mornings (8-11am) or afternoons after 3pm on weekdays"
                         className="mt-1"
                         rows={3}
                         data-testid={`input-request-reason-${proposalIndex}`}
                       />
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Optional: Share your preferred times (morning, afternoon, evening) or specific days
+                      </p>
                     </div>
                     <div className="flex gap-2">
                       <Button
