@@ -869,9 +869,250 @@ export default function Maintenance() {
                   <h1 className="text-2xl font-bold text-foreground" data-testid="text-page-title">Smart Cases</h1>
                   <p className="text-muted-foreground">Track and manage maintenance requests</p>
                 </div>
+                
+                {/* Action Buttons - Aligned with Header */}
+                <div className="flex items-center gap-3">
+                  {role === "contractor" && contractorProfile && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowAvailabilityCalendar(true)}
+                      className="flex items-center gap-2"
+                      data-testid="button-open-availability"
+                    >
+                      <CalendarIcon className="h-4 w-4" />
+                      My Availability
+                    </Button>
+                  )}
+                  
+                  <Dialog open={showCaseForm} onOpenChange={handleDialogChange}>
+                    <DialogTrigger asChild>
+                      <Button data-testid="button-add-case">
+                        <Plus className="h-4 w-4 mr-2" />
+                        Create Case
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-2xl">
+                      <DialogHeader>
+                        <DialogTitle>{editingCase ? "Edit Maintenance Case" : "Create Maintenance Case"}</DialogTitle>
+                      </DialogHeader>
+                      
+                      <Form {...form}>
+                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                          <FormField
+                            control={form.control}
+                            name="title"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Title</FormLabel>
+                                <FormControl>
+                                  <Input 
+                                    placeholder="Describe the issue" 
+                                    value={field.value || ""}
+                                    onChange={field.onChange}
+                                    onBlur={field.onBlur}
+                                    name={field.name}
+                                    data-testid="input-case-title" 
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={form.control}
+                            name="description"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Description</FormLabel>
+                                <FormControl>
+                                  <Textarea 
+                                    placeholder="Provide additional details..." 
+                                    value={field.value || ""}
+                                    onChange={field.onChange}
+                                    onBlur={field.onBlur}
+                                    name={field.name}
+                                    data-testid="textarea-case-description" 
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={form.control}
+                            name="propertyId"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Property</FormLabel>
+                                <Select 
+                                  onValueChange={(value) => {
+                                    field.onChange(value);
+                                    setSelectedPropertyId(value);
+                                    form.setValue("unitId", "");
+                                  }} 
+                                  defaultValue={field.value}
+                                >
+                                  <FormControl>
+                                    <SelectTrigger data-testid="select-case-property">
+                                      <SelectValue placeholder="Select a property" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    {properties?.map((property) => (
+                                      <SelectItem key={property.id} value={property.id}>
+                                        {property.name}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          {(() => {
+                            const selectedPropertyForForm = properties?.find(p => p.id === selectedPropertyId);
+                            const selectedPropertyUnitsForForm = units.filter(unit => unit.propertyId === selectedPropertyId);
+                            const isBuildingForm = selectedPropertyId && selectedPropertyUnitsForForm.length > 1;
+                            
+                            return isBuildingForm && (
+                            <FormField
+                              control={form.control}
+                              name="unitId"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Unit (Optional - leave empty to apply to entire building)</FormLabel>
+                                  <div className="grid grid-cols-2 gap-2 max-h-24 overflow-y-auto border rounded p-2">
+                                    <label className="flex items-center space-x-2 cursor-pointer">
+                                      <input
+                                        type="radio"
+                                        name="caseUnit"
+                                        checked={field.value === "common"}
+                                        onChange={() => field.onChange("common")}
+                                        className="rounded border-gray-300"
+                                        data-testid="radio-case-common"
+                                      />
+                                      <span className="text-sm">Common Area</span>
+                                    </label>
+                                    {selectedPropertyUnitsForForm.map((unit) => (
+                                      <label key={unit.id} className="flex items-center space-x-2 cursor-pointer">
+                                        <input
+                                          type="radio"
+                                          name="caseUnit"
+                                          checked={field.value === unit.id}
+                                          onChange={() => field.onChange(unit.id)}
+                                          className="rounded border-gray-300"
+                                          data-testid={`radio-case-unit-${unit.id}`}
+                                        />
+                                        <span className="text-sm">{unit.label}</span>
+                                      </label>
+                                    ))}
+                                  </div>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                            );
+                          })()}
+
+                          <FormField
+                            control={form.control}
+                            name="priority"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Priority</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                  <FormControl>
+                                    <SelectTrigger data-testid="select-case-priority">
+                                      <SelectValue placeholder="Select priority" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    <SelectItem value="Low">Low</SelectItem>
+                                    <SelectItem value="Medium">Medium</SelectItem>
+                                    <SelectItem value="High">High</SelectItem>
+                                    <SelectItem value="Urgent">Urgent</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={form.control}
+                            name="category"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Category</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                  <FormControl>
+                                    <SelectTrigger data-testid="select-case-category">
+                                      <SelectValue placeholder="Select category" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    {MAINTENANCE_CATEGORIES.map((category) => (
+                                      <SelectItem key={category} value={category}>{category}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          
+                          {!editingCase && (
+                            <FormField
+                              control={form.control}
+                              name="createReminder"
+                              render={({ field }) => (
+                                <FormItem className="flex flex-row items-start space-x-3 space-y-0">
+                                  <FormControl>
+                                    <input
+                                      type="checkbox"
+                                      checked={field.value}
+                                      onChange={field.onChange}
+                                      className="mt-1"
+                                      data-testid="checkbox-create-reminder"
+                                    />
+                                  </FormControl>
+                                  <div className="space-y-1 leading-none">
+                                    <FormLabel className="text-sm font-normal">
+                                      Create a reminder for this case
+                                    </FormLabel>
+                                    <p className="text-xs text-muted-foreground">
+                                      Opens reminder dialog after case creation
+                                    </p>
+                                  </div>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          )}
+
+                          <div className="flex justify-end space-x-2">
+                            <Button type="button" variant="outline" onClick={handleCloseForm} data-testid="button-cancel-case">
+                              Cancel
+                            </Button>
+                            <Button type="submit" disabled={createCaseMutation.isPending || updateCaseMutation.isPending} data-testid="button-submit-case">
+                              {(createCaseMutation.isPending || updateCaseMutation.isPending) 
+                                ? (editingCase ? "Updating..." : "Creating...") 
+                                : (editingCase ? "Update Case" : "Create Case")
+                              }
+                            </Button>
+                          </div>
+                        </form>
+                      </Form>
+                    </DialogContent>
+                  </Dialog>
+                </div>
               </div>
             
-            {/* First Row: Filters */}
+            {/* Filters Row */}
             <div className="flex items-center space-x-3">
               {/* Status Filter - First */}
               <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -987,249 +1228,6 @@ export default function Maintenance() {
                   </div>
                 );
               })()}
-            </div>
-
-            {/* Second Row: My Availability and Add Case */}
-            <div className="flex items-center justify-between gap-4">
-              {role === "contractor" && contractorProfile && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowAvailabilityCalendar(true)}
-                  className="flex items-center gap-2"
-                  data-testid="button-open-availability"
-                >
-                  <CalendarIcon className="h-4 w-4" />
-                  My Availability
-                </Button>
-              )}
-              
-              <Dialog open={showCaseForm} onOpenChange={handleDialogChange}>
-                <DialogTrigger asChild>
-                  <Button data-testid="button-add-case">
-                    <Plus className="h-4 w-4 mr-2" />
-                    Create Case
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-2xl">
-                  <DialogHeader>
-                    <DialogTitle>{editingCase ? "Edit Maintenance Case" : "Create Maintenance Case"}</DialogTitle>
-                  </DialogHeader>
-                  
-                  <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                      <FormField
-                        control={form.control}
-                        name="title"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Title</FormLabel>
-                            <FormControl>
-                              <Input 
-                                placeholder="Describe the issue" 
-                                value={field.value || ""}
-                                onChange={field.onChange}
-                                onBlur={field.onBlur}
-                                name={field.name}
-                                data-testid="input-case-title" 
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="description"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Description</FormLabel>
-                            <FormControl>
-                              <Textarea 
-                                placeholder="Provide additional details..." 
-                                value={field.value || ""}
-                                onChange={field.onChange}
-                                onBlur={field.onBlur}
-                                name={field.name}
-                                data-testid="textarea-case-description" 
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="propertyId"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Property</FormLabel>
-                            <Select 
-                              onValueChange={(value) => {
-                                field.onChange(value);
-                                setSelectedPropertyId(value);
-                                form.setValue("unitId", "");
-                              }} 
-                              defaultValue={field.value}
-                            >
-                              <FormControl>
-                                <SelectTrigger data-testid="select-case-property">
-                                  <SelectValue placeholder="Select a property" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {properties?.map((property) => (
-                                  <SelectItem key={property.id} value={property.id}>
-                                    {property.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      {/* Unit Selection - only show if property is selected and is a building with multiple units */}
-                      {(() => {
-                        const selectedPropertyForForm = properties?.find(p => p.id === selectedPropertyId);
-                        const selectedPropertyUnitsForForm = units.filter(unit => unit.propertyId === selectedPropertyId);
-                        const isBuildingForm = selectedPropertyId && selectedPropertyUnitsForForm.length > 1;
-                        
-                        return isBuildingForm && (
-                        <FormField
-                          control={form.control}
-                          name="unitId"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Unit (Optional - leave empty to apply to entire building)</FormLabel>
-                              <div className="grid grid-cols-2 gap-2 max-h-24 overflow-y-auto border rounded p-2">
-                                <label className="flex items-center space-x-2 cursor-pointer">
-                                  <input
-                                    type="radio"
-                                    name="caseUnit"
-                                    checked={field.value === "common"}
-                                    onChange={() => field.onChange("common")}
-                                    className="rounded border-gray-300"
-                                    data-testid="radio-case-common"
-                                  />
-                                  <span className="text-sm">Common Area</span>
-                                </label>
-                                {selectedPropertyUnitsForForm.map((unit) => (
-                                  <label key={unit.id} className="flex items-center space-x-2 cursor-pointer">
-                                    <input
-                                      type="radio"
-                                      name="caseUnit"
-                                      checked={field.value === unit.id}
-                                      onChange={() => field.onChange(unit.id)}
-                                      className="rounded border-gray-300"
-                                      data-testid={`radio-case-unit-${unit.id}`}
-                                    />
-                                    <span className="text-sm">{unit.label}</span>
-                                  </label>
-                                ))}
-                              </div>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        );
-                      })()}
-
-                      <FormField
-                        control={form.control}
-                        name="priority"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Priority</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
-                              <FormControl>
-                                <SelectTrigger data-testid="select-case-priority">
-                                  <SelectValue placeholder="Select priority" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                <SelectItem value="Low">Low</SelectItem>
-                                <SelectItem value="Medium">Medium</SelectItem>
-                                <SelectItem value="High">High</SelectItem>
-                                <SelectItem value="Urgent">Urgent</SelectItem>
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="category"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Category</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
-                              <FormControl>
-                                <SelectTrigger data-testid="select-case-category">
-                                  <SelectValue placeholder="Select category" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {MAINTENANCE_CATEGORIES.map((category) => (
-                                  <SelectItem key={category} value={category}>{category}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      
-                      {/* Create Reminder Checkbox - only show when creating new cases */}
-                      {!editingCase && (
-                        <FormField
-                          control={form.control}
-                          name="createReminder"
-                          render={({ field }) => (
-                            <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                              <FormControl>
-                                <input
-                                  type="checkbox"
-                                  checked={field.value}
-                                  onChange={field.onChange}
-                                  className="mt-1"
-                                  data-testid="checkbox-create-reminder"
-                                />
-                              </FormControl>
-                              <div className="space-y-1 leading-none">
-                                <FormLabel className="text-sm font-normal">
-                                  Create a reminder for this case
-                                </FormLabel>
-                                <p className="text-xs text-muted-foreground">
-                                  Opens reminder dialog after case creation
-                                </p>
-                              </div>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      )}
-
-                      <div className="flex justify-end space-x-2">
-                        <Button type="button" variant="outline" onClick={handleCloseForm} data-testid="button-cancel-case">
-                          Cancel
-                        </Button>
-                        <Button type="submit" disabled={createCaseMutation.isPending || updateCaseMutation.isPending} data-testid="button-submit-case">
-                          {(createCaseMutation.isPending || updateCaseMutation.isPending) 
-                            ? (editingCase ? "Updating..." : "Creating...") 
-                            : (editingCase ? "Update Case" : "Create Case")
-                          }
-                        </Button>
-                      </div>
-                    </form>
-                  </Form>
-                </DialogContent>
-              </Dialog>
             </div>
 
           {/* Summary Bar and View Toggle */}
@@ -1375,18 +1373,7 @@ export default function Maintenance() {
                       </div>
                       <div className="flex flex-col items-end space-y-1 flex-shrink-0">
                         {getPriorityBadge(smartCase.priority)}
-                        {(() => {
-                          const hasCounteredProposal = smartCase.proposals?.some((p: any) => p.status === 'countered');
-                          if (hasCounteredProposal && smartCase.status === 'In Review') {
-                            return (
-                              <Badge className="bg-amber-500 hover:bg-amber-600 text-white border-0 font-semibold" data-testid={`badge-time-change-${index}`}>
-                                <Bell className="h-3 w-3 mr-1" />
-                                Time Change Requested
-                              </Badge>
-                            );
-                          }
-                          return getStatusBadge(smartCase.status);
-                        })()}
+                        {getStatusBadge(smartCase.status)}
                         <div className="text-xs text-muted-foreground">
                           {smartCase.createdAt ? new Date(smartCase.createdAt).toLocaleDateString() : 'Unknown'}
                         </div>
@@ -1410,34 +1397,80 @@ export default function Maintenance() {
                     )}
                     
                     {/* Status Badge and Cost - Prominent Display */}
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center space-x-2">
-                        {(() => {
-                          const hasCounteredProposal = smartCase.proposals?.some((p: any) => p.status === 'countered');
-                          if (hasCounteredProposal && smartCase.status === 'In Review') {
-                            return (
-                              <Badge className="bg-amber-500 hover:bg-amber-600 text-white border-0 font-semibold" data-testid={`badge-time-change-prominent-${index}`}>
+                    <div className="mb-3">
+                      {(() => {
+                        const counteredProposal = smartCase.proposals?.find((p: any) => p.status === 'countered');
+                        const hasCounteredProposal = !!counteredProposal;
+                        
+                        if (hasCounteredProposal && smartCase.status === 'In Review') {
+                          return (
+                            <div className="mb-3">
+                              <Badge className="bg-amber-500 hover:bg-amber-600 text-white border-0 font-semibold mb-2" data-testid={`badge-time-change-prominent-${index}`}>
                                 <Bell className="h-3 w-3 mr-1" />
                                 Time Change Requested
                               </Badge>
-                            );
-                          }
-                          return getStatusBadge(smartCase.status);
-                        })()}
-                        {smartCase.unitId && (
-                          <span className="text-xs bg-muted px-2 py-1 rounded">
-                            Unit {units.find(u => u.id === smartCase.unitId)?.label || 'N/A'}
-                          </span>
+                              {counteredProposal && (
+                                <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-lg p-3 space-y-2">
+                                  {counteredProposal.counterNotes && (
+                                    <div>
+                                      <p className="text-xs font-medium text-amber-900 dark:text-amber-100 mb-1">Tenant Notes:</p>
+                                      <p className="text-sm text-amber-800 dark:text-amber-200">{counteredProposal.counterNotes}</p>
+                                    </div>
+                                  )}
+                                  {counteredProposal.preferredTimes && counteredProposal.preferredTimes.length > 0 && (
+                                    <div>
+                                      <p className="text-xs font-medium text-amber-900 dark:text-amber-100 mb-1">Preferred Times:</p>
+                                      <div className="space-y-1">
+                                        {counteredProposal.preferredTimes.map((time: string, idx: number) => (
+                                          <div key={idx} className="text-sm text-amber-800 dark:text-amber-200 flex items-center">
+                                            <CalendarDays className="h-3 w-3 mr-1" />
+                                            {new Date(time).toLocaleString('en-US', {
+                                              weekday: 'short',
+                                              month: 'short',
+                                              day: 'numeric',
+                                              hour: 'numeric',
+                                              minute: '2-digit'
+                                            })}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        }
+                        
+                        return (
+                          <div className="flex items-center space-x-2 mb-0">
+                            {getStatusBadge(smartCase.status)}
+                            {smartCase.unitId && (
+                              <span className="text-xs bg-muted px-2 py-1 rounded">
+                                Unit {units.find(u => u.id === smartCase.unitId)?.label || 'N/A'}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
+                      
+                      <div className="flex items-center justify-between mt-3">
+                        <div className="flex items-center space-x-2">
+                          {!smartCase.proposals?.some((p: any) => p.status === 'countered') && smartCase.unitId && (
+                            <span className="text-xs bg-muted px-2 py-1 rounded">
+                              Unit {units.find(u => u.id === smartCase.unitId)?.label || 'N/A'}
+                            </span>
+                          )}
+                        </div>
+                        {smartCase.estimatedCost && (
+                          <div className="text-right">
+                            <span className="text-sm font-semibold text-foreground" data-testid={`text-case-cost-${index}`}>
+                              ${Number(smartCase.estimatedCost).toLocaleString()}
+                            </span>
+                            <p className="text-xs text-muted-foreground">Est. Cost</p>
+                          </div>
                         )}
                       </div>
-                      {smartCase.estimatedCost && (
-                        <div className="text-right">
-                          <span className="text-sm font-semibold text-foreground" data-testid={`text-case-cost-${index}`}>
-                            ${Number(smartCase.estimatedCost).toLocaleString()}
-                          </span>
-                          <p className="text-xs text-muted-foreground">Est. Cost</p>
-                        </div>
-                      )}
                     </div>
                     
                     {/* Quick Actions Row */}
