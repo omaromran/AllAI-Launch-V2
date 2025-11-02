@@ -1993,7 +1993,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!org) return res.status(404).json({ message: "Organization not found" });
       
       const cases = await storage.getSmartCases(org.id);
-      res.json(cases);
+      
+      // Enrich cases with proposals so contractors can see countered status
+      const enrichedCases = await Promise.all(cases.map(async (case_: any) => {
+        const proposals = await storage.getAppointmentProposals(case_.id);
+        return {
+          ...case_,
+          proposals: proposals || []
+        };
+      }));
+      
+      res.json(enrichedCases);
     } catch (error) {
       console.error("Error fetching cases:", error);
       res.status(500).json({ message: "Failed to fetch cases" });
