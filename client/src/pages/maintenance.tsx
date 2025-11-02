@@ -869,41 +869,29 @@ export default function Maintenance() {
                   <h1 className="text-2xl font-bold text-foreground" data-testid="text-page-title">Smart Cases</h1>
                   <p className="text-muted-foreground">Track and manage maintenance requests</p>
                 </div>
+              </div>
             
+            {/* First Row: Filters */}
             <div className="flex items-center space-x-3">
-              {/* Contractor Availability Button */}
-              {role === "contractor" && contractorProfile && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowAvailabilityCalendar(true)}
-                  className="flex items-center gap-2"
-                  data-testid="button-open-availability"
-                >
-                  <CalendarIcon className="h-4 w-4" />
-                  My Availability
-                </Button>
-              )}
-              
-              {/* Entity Filter */}
-              <Select value={entityFilter} onValueChange={(value) => {
-                setEntityFilter(value);
-                if (value !== "all") {
-                  setPropertyFilter("all");
-                }
-              }}>
-                <SelectTrigger className="w-44" data-testid="select-entity-filter">
-                  <SelectValue placeholder="All Entities" />
+              {/* Status Filter - First */}
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-40" data-testid="select-status-filter">
+                  <SelectValue placeholder="All Status" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Entities</SelectItem>
-                  {entities.map((entity) => (
-                    <SelectItem key={entity.id} value={entity.id}>{entity.name}</SelectItem>
-                  ))}
+                  <SelectItem value="all">All Status</SelectItem>
+                  <SelectItem value="New">New</SelectItem>
+                  <SelectItem value="In Review">In Review</SelectItem>
+                  <SelectItem value="Time Change Requested">Time Change Requested</SelectItem>
+                  <SelectItem value="Scheduled">Scheduled</SelectItem>
+                  <SelectItem value="In Progress">In Progress</SelectItem>
+                  <SelectItem value="On Hold">On Hold</SelectItem>
+                  <SelectItem value="Resolved">Resolved</SelectItem>
+                  <SelectItem value="Closed">Closed</SelectItem>
                 </SelectContent>
               </Select>
 
-              {/* Property Filter */}
+              {/* Property Filter - Second */}
               <Select value={propertyFilter} onValueChange={(value) => {
                 setPropertyFilter(value);
                 setUnitFilter([]); // Reset unit filter when property changes
@@ -917,6 +905,37 @@ export default function Maintenance() {
                     <SelectItem key={property.id} value={property.id}>
                       {property.name || `${property.street}, ${property.city}`}
                     </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {/* Category Filter - Third */}
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger className="w-44" data-testid="select-category-filter">
+                  <SelectValue placeholder="All Categories" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Categories</SelectItem>
+                  {MAINTENANCE_CATEGORIES.map((category) => (
+                    <SelectItem key={category} value={category}>{category}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              
+              {/* Entity Filter - Fourth */}
+              <Select value={entityFilter} onValueChange={(value) => {
+                setEntityFilter(value);
+                if (value !== "all") {
+                  setPropertyFilter("all");
+                }
+              }}>
+                <SelectTrigger className="w-44" data-testid="select-entity-filter">
+                  <SelectValue placeholder="All Entities" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Entities</SelectItem>
+                  {entities.map((entity) => (
+                    <SelectItem key={entity.id} value={entity.id}>{entity.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -968,38 +987,23 @@ export default function Maintenance() {
                   </div>
                 );
               })()}
+            </div>
 
-              {/* Category Filter */}
-              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                <SelectTrigger className="w-44" data-testid="select-category-filter">
-                  <SelectValue placeholder="All Categories" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Categories</SelectItem>
-                  {MAINTENANCE_CATEGORIES.map((category) => (
-                    <SelectItem key={category} value={category}>{category}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              {/* Status Filter */}
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-40" data-testid="select-status-filter">
-                  <SelectValue placeholder="All Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="New">New</SelectItem>
-                  <SelectItem value="In Review">In Review</SelectItem>
-                  <SelectItem value="Time Change Requested">Time Change Requested</SelectItem>
-                  <SelectItem value="Scheduled">Scheduled</SelectItem>
-                  <SelectItem value="In Progress">In Progress</SelectItem>
-                  <SelectItem value="On Hold">On Hold</SelectItem>
-                  <SelectItem value="Resolved">Resolved</SelectItem>
-                  <SelectItem value="Closed">Closed</SelectItem>
-                </SelectContent>
-              </Select>
-
+            {/* Second Row: My Availability and Add Case */}
+            <div className="flex items-center justify-between gap-4">
+              {role === "contractor" && contractorProfile && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowAvailabilityCalendar(true)}
+                  className="flex items-center gap-2"
+                  data-testid="button-open-availability"
+                >
+                  <CalendarIcon className="h-4 w-4" />
+                  My Availability
+                </Button>
+              )}
+              
               <Dialog open={showCaseForm} onOpenChange={handleDialogChange}>
                 <DialogTrigger asChild>
                   <Button data-testid="button-add-case">
@@ -1227,7 +1231,6 @@ export default function Maintenance() {
                 </DialogContent>
               </Dialog>
             </div>
-          </div>
 
           {/* Summary Bar and View Toggle */}
           <div className="bg-background border rounded-lg p-4 mb-6">
@@ -1371,17 +1374,19 @@ export default function Maintenance() {
                         </div>
                       </div>
                       <div className="flex flex-col items-end space-y-1 flex-shrink-0">
+                        {getPriorityBadge(smartCase.priority)}
                         {(() => {
                           const hasCounteredProposal = smartCase.proposals?.some((p: any) => p.status === 'countered');
-                          return hasCounteredProposal && (
-                            <Badge className="bg-amber-500 hover:bg-amber-600 text-white border-0 font-semibold" data-testid={`badge-time-change-${index}`}>
-                              <Bell className="h-3 w-3 mr-1" />
-                              Time Change Requested
-                            </Badge>
-                          );
+                          if (hasCounteredProposal && smartCase.status === 'In Review') {
+                            return (
+                              <Badge className="bg-amber-500 hover:bg-amber-600 text-white border-0 font-semibold" data-testid={`badge-time-change-${index}`}>
+                                <Bell className="h-3 w-3 mr-1" />
+                                Time Change Requested
+                              </Badge>
+                            );
+                          }
+                          return getStatusBadge(smartCase.status);
                         })()}
-                        {getPriorityBadge(smartCase.priority)}
-                        {getStatusBadge(smartCase.status)}
                         <div className="text-xs text-muted-foreground">
                           {smartCase.createdAt ? new Date(smartCase.createdAt).toLocaleDateString() : 'Unknown'}
                         </div>
@@ -1407,7 +1412,18 @@ export default function Maintenance() {
                     {/* Status Badge and Cost - Prominent Display */}
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center space-x-2">
-                        {getStatusBadge(smartCase.status)}
+                        {(() => {
+                          const hasCounteredProposal = smartCase.proposals?.some((p: any) => p.status === 'countered');
+                          if (hasCounteredProposal && smartCase.status === 'In Review') {
+                            return (
+                              <Badge className="bg-amber-500 hover:bg-amber-600 text-white border-0 font-semibold" data-testid={`badge-time-change-prominent-${index}`}>
+                                <Bell className="h-3 w-3 mr-1" />
+                                Time Change Requested
+                              </Badge>
+                            );
+                          }
+                          return getStatusBadge(smartCase.status);
+                        })()}
                         {smartCase.unitId && (
                           <span className="text-xs bg-muted px-2 py-1 rounded">
                             Unit {units.find(u => u.id === smartCase.unitId)?.label || 'N/A'}
