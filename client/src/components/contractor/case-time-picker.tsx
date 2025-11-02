@@ -228,7 +228,7 @@ export default function CaseTimePicker({
   return (
     <div className="space-y-6" data-testid="case-time-picker">
       {/* Smart Suggestion Banner */}
-      {suggestion && (
+      {suggestion && suggestion.suggestedStartTime && (
         <Card className="border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
