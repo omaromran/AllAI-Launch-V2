@@ -113,7 +113,7 @@ export default function CaseTimePicker({
     }
   }, [suggestion]);
 
-  // Check for conflicts whenever date/time changes
+  // Check for conflicts and update parent whenever date/time changes
   useEffect(() => {
     if (!selectedDate || !selectedTime) return;
 
@@ -130,13 +130,23 @@ export default function CaseTimePicker({
           endTime: endDateTime.toISOString()
         }) as unknown as ConflictCheck;
         setConflictCheck(result);
+        
+        // Automatically notify parent of the selected time slot (if no conflict)
+        if (onScheduled && !result.hasConflict) {
+          onScheduled({
+            startTime: startDateTime.toISOString(),
+            endTime: endDateTime.toISOString(),
+            durationMinutes,
+            notes
+          });
+        }
       } catch (error) {
         console.error("Error checking conflicts:", error);
       }
     };
 
     checkConflicts();
-  }, [selectedDate, selectedTime, durationMinutes, contractorId]);
+  }, [selectedDate, selectedTime, durationMinutes, contractorId, notes, onScheduled]);
 
   const calculateEndTime = () => {
     if (!selectedDate || !selectedTime) return "";

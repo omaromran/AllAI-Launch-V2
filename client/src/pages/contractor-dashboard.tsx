@@ -445,7 +445,10 @@ export default function ContractorDashboard() {
       return;
     }
     
-    console.log("✅ Opening proposal dialog with contractor ID:", contractor.id);
+    console.log("✅ Opening proposal dialog:");
+    console.log("  - Contractor object:", contractor);
+    console.log("  - Contractor ID:", contractor.id);
+    console.log("  - User ID:", user?.id);
     
     setProposingCase(case_);
     setProposalDialogOpen(true);
