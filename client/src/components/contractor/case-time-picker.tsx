@@ -65,47 +65,51 @@ export default function CaseTimePicker({
   const { toast } = useToast();
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [selectedTime, setSelectedTime] = useState<string>("09:00");
-  const [durationMinutes, setDurationMinutes] = useState(estimatedDurationMinutes);
+  const [durationHours, setDurationHours] = useState(estimatedDurationMinutes / 60);
   const [notes, setNotes] = useState("");
   const [conflictCheck, setConflictCheck] = useState<ConflictCheck | null>(null);
+  
+  // Convert hours to minutes for calculations
+  const durationMinutes = Math.round(durationHours * 60);
   
   console.log("🎯 CaseTimePicker contractor ID:", contractorId);
 
   // Fetch smart time suggestions
-  const { data: suggestion, isLoading: suggestionLoading } = useQuery<SmartSuggestion>({
+  const { data: suggestion, isLoading: suggestionLoading } = useQuery<SmartSuggestion | null>({
     queryKey: ["/api/cases", caseId, "suggest-times", contractorId],
     queryFn: async () => {
       console.log("🔮 Fetching AI suggestions for contractor:", contractorId);
       if (!contractorId) return null;
-      return await apiRequest("POST", `/api/cases/${caseId}/suggest-times`, {
+      const result = await apiRequest("POST", `/api/cases/${caseId}/suggest-times`, {
         contractorId,
         durationMinutes: estimatedDurationMinutes
-      });
+      }) as unknown as SmartSuggestion;
+      return result;
     },
     enabled: !!contractorId
   });
 
   // Fetch contractor's appointments
-  const { data: appointments = [], isLoading: appointmentsLoading, error: appointmentsError } = useQuery({
+  const { data: appointments = [], isLoading: appointmentsLoading, error: appointmentsError } = useQuery<any[]>({
     queryKey: ["/api/contractors", contractorId, "appointments"],
     queryFn: async () => {
       console.log("📅 Fetching appointments for contractor:", contractorId);
       const result = await apiRequest("GET", `/api/contractors/${contractorId}/appointments`);
-      console.log("✅ Got appointments:", result?.length || 0, "items");
-      return result;
+      console.log("✅ Got appointments:", Array.isArray(result) ? result.length : 0, "items");
+      return Array.isArray(result) ? result : [];
     },
     enabled: !!contractorId
   });
   
-  console.log("📊 CaseTimePicker state - contractorId:", contractorId, "appointments:", appointments?.length, "loading:", appointmentsLoading, "error:", appointmentsError);
+  console.log("📊 CaseTimePicker state - contractorId:", contractorId, "appointments:", appointments.length, "loading:", appointmentsLoading, "error:", appointmentsError);
 
   // Set suggested time as default
   useEffect(() => {
-    if (suggestion) {
+    if (suggestion && suggestion.suggestedStartTime) {
       const suggestedDate = parseISO(suggestion.suggestedStartTime);
       setSelectedDate(suggestedDate);
       setSelectedTime(format(suggestedDate, "HH:mm"));
-      setDurationMinutes(suggestion.durationMinutes);
+      setDurationHours(suggestion.durationMinutes / 60);
     }
   }, [suggestion]);
 
@@ -124,7 +128,7 @@ export default function CaseTimePicker({
         const result = await apiRequest("POST", `/api/contractors/${contractorId}/check-conflicts`, {
           startTime: startDateTime.toISOString(),
           endTime: endDateTime.toISOString()
-        });
+        }) as unknown as ConflictCheck;
         setConflictCheck(result);
       } catch (error) {
         console.error("Error checking conflicts:", error);
@@ -274,14 +278,14 @@ export default function CaseTimePicker({
           </div>
 
           <div>
-            <Label htmlFor="duration">Duration (minutes)</Label>
+            <Label htmlFor="duration">Duration (hours)</Label>
             <Input
               id="duration"
               type="number"
-              min="30"
-              step="30"
-              value={durationMinutes}
-              onChange={(e) => setDurationMinutes(parseInt(e.target.value) || 60)}
+              min="0.5"
+              step="0.5"
+              value={durationHours}
+              onChange={(e) => setDurationHours(parseFloat(e.target.value) || 1)}
               data-testid="input-duration"
             />
             <p className="text-xs text-muted-foreground mt-1">

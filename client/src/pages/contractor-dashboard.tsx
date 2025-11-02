@@ -435,6 +435,18 @@ export default function ContractorDashboard() {
   });
 
   const handleProposeTime = async (case_: ContractorCase) => {
+    // Ensure contractor profile is loaded
+    if (!contractor?.id) {
+      toast({
+        title: "Loading...",
+        description: "Please wait for contractor profile to load.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    console.log("✅ Opening proposal dialog with contractor ID:", contractor.id);
+    
     setProposingCase(case_);
     setProposalDialogOpen(true);
     setProposedSlot(null);
