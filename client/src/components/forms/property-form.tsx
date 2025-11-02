@@ -10,7 +10,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Minus, Building2, Home, Wrench, DollarSign, TrendingDown, ChevronDown, Info, Users, Calendar } from "lucide-react";
+import { Plus, Minus, Building2, Home, Wrench, DollarSign, TrendingDown, TrendingUp, ChevronDown, Info, Users, Calendar } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import type { OwnershipEntity, Equipment, Property } from "@shared/schema";
@@ -1750,19 +1750,262 @@ export default function PropertyForm({ entities, onSubmit, onCancel, isLoading, 
             <CollapsibleContent>
               <CardContent className="space-y-3 pt-0">
                 
-                {/* 1. Primary Mortgage Subsection - Most Common */}
+                {/* 1. Purchase Details Subsection */}
+                <Collapsible open={openPurchaseDetails} onOpenChange={setOpenPurchaseDetails}>
+                  <Card className="border-l-4 border-l-blue-500">
+                    <CollapsibleTrigger asChild>
+                      <CardHeader className="cursor-pointer hover:bg-muted/30 transition-colors p-4">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <DollarSign className="h-4 w-4 text-blue-600" />
+                            <h4 className="text-sm font-medium">Purchase Details</h4>
+                          </div>
+                          <ChevronDown className={`h-4 w-4 transition-transform ${openPurchaseDetails ? 'rotate-180' : ''}`} />
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">Original purchase price and acquisition information</p>
+                      </CardHeader>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <CardContent className="space-y-4 pt-0">
+                        {/* Purchase Price */}
+                        <FormField
+                          control={form.control}
+                          name="purchasePrice"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Total Purchase Price</FormLabel>
+                              <FormControl>
+                                <div className="relative">
+                                  <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+                                  <Input
+                                    type="number"
+                                    step="any"
+                                    placeholder="500000"
+                                    className="pl-9"
+                                    {...field}
+                                    onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}
+                                    data-testid="input-purchase-price"
+                                  />
+                                </div>
+                              </FormControl>
+                              <p className="text-xs text-muted-foreground">
+                                Total property purchase price. Auto-fills with property value above. <strong>Edit this if you purchased at a different price than current value.</strong>
+                              </p>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        {/* Down Payment */}
+                        <FormField
+                          control={form.control}
+                          name="downPayment"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Down Payment & Cash Invested</FormLabel>
+                              <FormControl>
+                                <div className="relative">
+                                  <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+                                  <Input
+                                    type="text"
+                                    inputMode="decimal"
+                                    placeholder="100,000"
+                                    className="pl-9"
+                                    key={`down-payment-${(initialData as any)?.id || 'new'}`}
+                                    value={field.value ? Number(field.value).toLocaleString() : ""}
+                                    onChange={(e) => {
+                                      const rawValue = e.target.value.replace(/,/g, '');
+                                      const numericValue = rawValue === '' ? undefined : parseFloat(rawValue);
+                                      field.onChange(numericValue);
+                                    }}
+                                    onBlur={(e) => {
+                                      const rawValue = e.target.value.replace(/,/g, '');
+                                      const numericValue = rawValue === '' ? undefined : parseFloat(rawValue);
+                                      if (!isNaN(numericValue || 0)) {
+                                        field.onChange(numericValue);
+                                        if (numericValue) {
+                                          e.target.value = numericValue.toLocaleString();
+                                        }
+                                      }
+                                    }}
+                                    data-testid="input-down-payment"
+                                  />
+                                </div>
+                              </FormControl>
+                              <p className="text-xs text-muted-foreground">
+                                Total cash invested (down payment + closing costs). Used for cash-on-cash return calculations.
+                              </p>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        {/* Acquisition Date */}
+                        <FormField
+                          control={form.control}
+                          name="acquisitionDate"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Acquisition Date</FormLabel>
+                              <FormControl>
+                                <Input
+                                  type="date"
+                                  {...field}
+                                  value={field.value ? new Date(field.value).toISOString().split('T')[0] : ''}
+                                  onChange={(e) => field.onChange(e.target.value ? new Date(e.target.value) : undefined)}
+                                  data-testid="input-acquisition-date"
+                                />
+                              </FormControl>
+                              <p className="text-xs text-muted-foreground">
+                                Date property was acquired. Used for partial-year calculations and mortgage payment start.
+                              </p>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </CardContent>
+                    </CollapsibleContent>
+                  </Card>
+                </Collapsible>
+
+                {/* 2. Property Value Subsection */}
+                <Collapsible open={openPropertyValue} onOpenChange={setOpenPropertyValue}>
+                  <Card className="border-l-4 border-l-blue-500">
+                    <CollapsibleTrigger asChild>
+                      <CardHeader className="cursor-pointer hover:bg-muted/30 transition-colors p-4">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <TrendingUp className="h-4 w-4 text-blue-600" />
+                            <h4 className="text-sm font-medium">Property Value</h4>
+                          </div>
+                          <ChevronDown className={`h-4 w-4 transition-transform ${openPropertyValue ? 'rotate-180' : ''}`} />
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">Current value and appreciation tracking</p>
+                      </CardHeader>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <CardContent className="space-y-4 pt-0">
+                        <FormField
+                          control={form.control}
+                          name="propertyValue"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>
+                                {form.watch("type")?.includes("Building") ? "Total Building Value" : "Property Value"}
+                              </FormLabel>
+                              <FormControl>
+                                <div className="relative">
+                                  <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+                                  <Input
+                                    type="text"
+                                    placeholder="500,000"
+                                    className="pl-9"
+                                    key={`property-value-${(initialData as any)?.id || 'new'}`}
+                                    value={field.value ? Number(field.value).toLocaleString() : (initialData?.propertyValue ? Number(initialData.propertyValue).toLocaleString() : "")}
+                                    onChange={(e) => {
+                                      const rawValue = e.target.value.replace(/,/g, '');
+                                      const numericValue = rawValue === '' ? undefined : parseFloat(rawValue);
+                                      field.onChange(numericValue);
+                                    }}
+                                    onBlur={(e) => {
+                                      const rawValue = e.target.value.replace(/,/g, '');
+                                      const numericValue = rawValue === '' ? undefined : parseFloat(rawValue);
+                                      if (!isNaN(numericValue || 0)) {
+                                        field.onChange(numericValue);
+                                        if (numericValue) {
+                                          e.target.value = numericValue.toLocaleString();
+                                        }
+                                        
+                                        // Auto-fill purchase price for NEW properties only
+                                        if (!initialData && numericValue && !form.getValues('purchasePrice')) {
+                                          form.setValue('purchasePrice', numericValue, { shouldDirty: true });
+                                        }
+                                      }
+                                    }}
+                                    data-testid="input-property-value"
+                                  />
+                                </div>
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        {/* Auto Appreciation Section */}
+                        <FormField
+                          control={form.control}
+                          name="autoAppreciation"
+                          render={({ field }) => (
+                            <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                              <FormControl>
+                                <Checkbox
+                                  checked={field.value}
+                                  onCheckedChange={field.onChange}
+                                  data-testid="checkbox-auto-appreciation"
+                                />
+                              </FormControl>
+                              <div className="space-y-1 leading-none">
+                                <FormLabel>
+                                  Enable Automatic Yearly Appreciation
+                                </FormLabel>
+                                <p className="text-sm text-muted-foreground">
+                                  Automatically increase property value by a set percentage each year starting one year from today.
+                                </p>
+                              </div>
+                            </FormItem>
+                          )}
+                        />
+
+                        {/* Appreciation Rate Input */}
+                        {form.watch("autoAppreciation") && (
+                          <FormField
+                            control={form.control}
+                            name="appreciationRate"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Annual Appreciation Rate</FormLabel>
+                                <FormControl>
+                                  <div className="relative">
+                                    <Input
+                                      type="number"
+                                      min="0"
+                                      max="50"
+                                      step="0.5"
+                                      placeholder="3.5"
+                                      className="pr-8"
+                                      {...field}
+                                      onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}
+                                      data-testid="input-appreciation-rate"
+                                    />
+                                    <span className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground text-sm">%</span>
+                                  </div>
+                                </FormControl>
+                                <p className="text-xs text-muted-foreground">
+                                  Property value will increase by this percentage annually. Enter in 0.5% increments (e.g., 3.5 for 3.5%).
+                                </p>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        )}
+                      </CardContent>
+                    </CollapsibleContent>
+                  </Card>
+                </Collapsible>
+
+                {/* 3. Primary Mortgage Subsection */}
                 <Collapsible open={openPrimaryMortgage} onOpenChange={setOpenPrimaryMortgage}>
                   <Card className="border-l-4 border-l-blue-500">
                     <CollapsibleTrigger asChild>
                       <CardHeader className="cursor-pointer hover:bg-muted/30 transition-colors p-4">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
-                            <Home className="h-4 w-4 text-blue-600" />
+                            <DollarSign className="h-4 w-4 text-blue-600" />
                             <h4 className="text-sm font-medium">Primary Mortgage</h4>
                           </div>
                           <ChevronDown className={`h-4 w-4 transition-transform ${openPrimaryMortgage ? 'rotate-180' : ''}`} />
                         </div>
-                        <p className="text-xs text-muted-foreground mt-1">Monthly payment and financing details</p>
+                        <p className="text-xs text-muted-foreground mt-1">Monthly payment, interest rate, and first payment date</p>
                       </CardHeader>
                     </CollapsibleTrigger>
                     <CollapsibleContent>
@@ -1898,250 +2141,7 @@ export default function PropertyForm({ entities, onSubmit, onCancel, isLoading, 
                   </Card>
                 </Collapsible>
 
-                {/* 2. Property Value Subsection - Common */}
-                <Collapsible open={openPropertyValue} onOpenChange={setOpenPropertyValue}>
-                  <Card className="border-l-4 border-l-blue-500">
-                    <CollapsibleTrigger asChild>
-                      <CardHeader className="cursor-pointer hover:bg-muted/30 transition-colors p-4">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <TrendingDown className="h-4 w-4 text-blue-600" />
-                            <h4 className="text-sm font-medium">Property Value</h4>
-                          </div>
-                          <ChevronDown className={`h-4 w-4 transition-transform ${openPropertyValue ? 'rotate-180' : ''}`} />
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">Current value and appreciation tracking</p>
-                      </CardHeader>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent>
-                      <CardContent className="space-y-4 pt-0">
-                        <FormField
-                          control={form.control}
-                          name="propertyValue"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>
-                                {form.watch("type")?.includes("Building") ? "Total Building Value" : "Property Value"}
-                              </FormLabel>
-                              <FormControl>
-                                <div className="relative">
-                                  <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                                  <Input
-                                    type="text"
-                                    placeholder="500,000"
-                                    className="pl-9"
-                                    key={`property-value-${(initialData as any)?.id || 'new'}`}
-                                    value={field.value ? Number(field.value).toLocaleString() : (initialData?.propertyValue ? Number(initialData.propertyValue).toLocaleString() : "")}
-                                    onChange={(e) => {
-                                      const rawValue = e.target.value.replace(/,/g, '');
-                                      const numericValue = rawValue === '' ? undefined : parseFloat(rawValue);
-                                      field.onChange(numericValue);
-                                    }}
-                                    onBlur={(e) => {
-                                      const rawValue = e.target.value.replace(/,/g, '');
-                                      const numericValue = rawValue === '' ? undefined : parseFloat(rawValue);
-                                      if (!isNaN(numericValue || 0)) {
-                                        field.onChange(numericValue);
-                                        if (numericValue) {
-                                          e.target.value = numericValue.toLocaleString();
-                                        }
-                                        
-                                        // Auto-fill purchase price for NEW properties only
-                                        if (!initialData && numericValue && !form.getValues('purchasePrice')) {
-                                          form.setValue('purchasePrice', numericValue, { shouldDirty: true });
-                                        }
-                                      }
-                                    }}
-                                    data-testid="input-property-value"
-                                  />
-                                </div>
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-
-                        {/* Auto Appreciation Section */}
-                        <FormField
-                          control={form.control}
-                          name="autoAppreciation"
-                          render={({ field }) => (
-                            <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
-                              <FormControl>
-                                <Checkbox
-                                  checked={field.value}
-                                  onCheckedChange={field.onChange}
-                                  data-testid="checkbox-auto-appreciation"
-                                />
-                              </FormControl>
-                              <div className="space-y-1 leading-none">
-                                <FormLabel>
-                                  Enable Automatic Yearly Appreciation
-                                </FormLabel>
-                                <p className="text-sm text-muted-foreground">
-                                  Automatically increase property value by a set percentage each year starting one year from today.
-                                </p>
-                              </div>
-                            </FormItem>
-                          )}
-                        />
-
-                        {/* Appreciation Rate Input */}
-                        {form.watch("autoAppreciation") && (
-                          <FormField
-                            control={form.control}
-                            name="appreciationRate"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Annual Appreciation Rate</FormLabel>
-                                <FormControl>
-                                  <div className="relative">
-                                    <Input
-                                      type="number"
-                                      min="0"
-                                      max="50"
-                                      step="0.5"
-                                      placeholder="3.5"
-                                      className="pr-8"
-                                      {...field}
-                                      onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}
-                                      data-testid="input-appreciation-rate"
-                                    />
-                                    <span className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground text-sm">%</span>
-                                  </div>
-                                </FormControl>
-                                <p className="text-xs text-muted-foreground">
-                                  Property value will increase by this percentage annually. Enter in 0.5% increments (e.g., 3.5 for 3.5%).
-                                </p>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                        )}
-                      </CardContent>
-                    </CollapsibleContent>
-                  </Card>
-                </Collapsible>
-
-                {/* 3. Purchase Details Subsection - Less Common */}
-                <Collapsible open={openPurchaseDetails} onOpenChange={setOpenPurchaseDetails}>
-                  <Card className="border-l-4 border-l-blue-500">
-                    <CollapsibleTrigger asChild>
-                      <CardHeader className="cursor-pointer hover:bg-muted/30 transition-colors p-4">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <DollarSign className="h-4 w-4 text-blue-600" />
-                            <h4 className="text-sm font-medium">Purchase Details</h4>
-                          </div>
-                          <ChevronDown className={`h-4 w-4 transition-transform ${openPurchaseDetails ? 'rotate-180' : ''}`} />
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">Original purchase price and acquisition information</p>
-                      </CardHeader>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent>
-                      <CardContent className="space-y-4 pt-0">
-                        {/* Purchase Price */}
-                        <FormField
-                          control={form.control}
-                          name="purchasePrice"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Total Purchase Price</FormLabel>
-                              <FormControl>
-                                <div className="relative">
-                                  <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                                  <Input
-                                    type="number"
-                                    step="any"
-                                    placeholder="500000"
-                                    className="pl-9"
-                                    {...field}
-                                    onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}
-                                    data-testid="input-purchase-price"
-                                  />
-                                </div>
-                              </FormControl>
-                              <p className="text-xs text-muted-foreground">
-                                Total property purchase price. Auto-fills with property value above. <strong>Edit this if you purchased at a different price than current value.</strong>
-                              </p>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-
-                        {/* Down Payment */}
-                        <FormField
-                          control={form.control}
-                          name="downPayment"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Down Payment & Cash Invested</FormLabel>
-                              <FormControl>
-                                <div className="relative">
-                                  <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                                  <Input
-                                    type="text"
-                                    inputMode="decimal"
-                                    placeholder="100,000"
-                                    className="pl-9"
-                                    key={`down-payment-${(initialData as any)?.id || 'new'}`}
-                                    value={field.value ? Number(field.value).toLocaleString() : ""}
-                                    onChange={(e) => {
-                                      const rawValue = e.target.value.replace(/,/g, '');
-                                      const numericValue = rawValue === '' ? undefined : parseFloat(rawValue);
-                                      field.onChange(numericValue);
-                                    }}
-                                    onBlur={(e) => {
-                                      const rawValue = e.target.value.replace(/,/g, '');
-                                      const numericValue = rawValue === '' ? undefined : parseFloat(rawValue);
-                                      if (!isNaN(numericValue || 0)) {
-                                        field.onChange(numericValue);
-                                        if (numericValue) {
-                                          e.target.value = numericValue.toLocaleString();
-                                        }
-                                      }
-                                    }}
-                                    data-testid="input-down-payment"
-                                  />
-                                </div>
-                              </FormControl>
-                              <p className="text-xs text-muted-foreground">
-                                Total cash invested (down payment + closing costs). Used for cash-on-cash return calculations.
-                              </p>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-
-                        {/* Acquisition Date */}
-                        <FormField
-                          control={form.control}
-                          name="acquisitionDate"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Acquisition Date</FormLabel>
-                              <FormControl>
-                                <Input
-                                  type="date"
-                                  {...field}
-                                  value={field.value ? new Date(field.value).toISOString().split('T')[0] : ''}
-                                  onChange={(e) => field.onChange(e.target.value ? new Date(e.target.value) : undefined)}
-                                  data-testid="input-acquisition-date"
-                                />
-                              </FormControl>
-                              <p className="text-xs text-muted-foreground">
-                                Date property was acquired. Used for partial-year calculations and mortgage payment start.
-                              </p>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </CardContent>
-                    </CollapsibleContent>
-                  </Card>
-                </Collapsible>
-
-                {/* 4. Secondary Mortgage Subsection - Less Common */}
+                {/* 4. Secondary Mortgage Subsection */}
                 <Collapsible open={openSecondaryMortgage} onOpenChange={setOpenSecondaryMortgage}>
                   <Card className="border-l-4 border-l-blue-500">
                     <CollapsibleTrigger asChild>
@@ -2289,7 +2289,7 @@ export default function PropertyForm({ entities, onSubmit, onCancel, isLoading, 
                   </Card>
                 </Collapsible>
 
-                {/* 5. Property Sale Subsection - Least Common */}
+                {/* 5. Property Sale Subsection */}
                 <Collapsible open={openPropertySale} onOpenChange={setOpenPropertySale}>
                   <Card className="border-l-4 border-l-blue-500">
                     <CollapsibleTrigger asChild>
