@@ -5,10 +5,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Calendar, Clock, AlertTriangle, CheckCircle, MapPin, Wrench, ThumbsUp, ThumbsDown, Bot, Send, ChevronDown, ChevronUp, Home, Building, Camera, Loader2 } from "lucide-react";
+import { Calendar, Clock, AlertTriangle, CheckCircle, MapPin, Wrench, ThumbsUp, ThumbsDown, Bot, Send, ChevronDown, ChevronUp, Home, Building, Camera, Loader2, FileText } from "lucide-react";
 import { LiveNotification } from "@/components/ui/live-notification";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -18,6 +20,19 @@ import Sidebar from "@/components/layout/sidebar";
 import { Link, useLocation } from "wouter";
 import { format } from "date-fns";
 import { ObjectUploader } from "@/components/ObjectUploader";
+
+const MAINTENANCE_CATEGORIES = [
+  "HVAC / Heating & Cooling",
+  "Plumbing (Water, Drains, Sewer)",
+  "Electrical & Lighting",
+  "Appliances (Kitchen, Laundry, etc.)",
+  "Roof / Structure / Exterior",
+  "Pest & Odor Issues",
+  "Safety & Security (locks, alarms, smoke detectors, windows/doors)",
+  "General Interior (walls, ceilings, flooring, paint, cabinets)",
+  "Outdoor / Landscaping (yard, snow removal, fencing, gutters)",
+  "Other / Miscellaneous"
+];
 
 interface TenantCase {
   id: string;
@@ -106,6 +121,18 @@ export default function TenantDashboard() {
   const [triageData, setTriageData] = useState<any>(null);
   const [uploadedMedia, setUploadedMedia] = useState<string[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  
+  const [submissionMode, setSubmissionMode] = useState<"ai" | "classic">("ai");
+  const [classicFormData, setClassicFormData] = useState({
+    title: "",
+    description: "",
+    propertyId: "",
+    unitId: "",
+    category: "",
+    priority: "Medium" as "Low" | "Medium" | "High" | "Urgent",
+  });
+  const [showOptionalFields, setShowOptionalFields] = useState(false);
+  const [isSubmittingClassicForm, setIsSubmittingClassicForm] = useState(false);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -118,6 +145,16 @@ export default function TenantDashboard() {
 
   const { data: appointments = [], isLoading: appointmentsLoading } = useQuery<TenantAppointment[]>({
     queryKey: ['/api/tenant/appointments'],
+    enabled: !!user
+  });
+
+  const { data: properties = [] } = useQuery<any[]>({
+    queryKey: ['/api/properties'],
+    enabled: !!user
+  });
+
+  const { data: units = [] } = useQuery<any[]>({
+    queryKey: ['/api/units'],
     enabled: !!user
   });
 
@@ -300,6 +337,61 @@ export default function TenantDashboard() {
     setConversationState("confirming");
   };
 
+  const handleClassicFormSubmit = async () => {
+    if (!classicFormData.title || !classicFormData.description || !classicFormData.propertyId) {
+      toast({
+        variant: "destructive",
+        title: "Missing Required Fields",
+        description: "Please fill in title, description, and select a property.",
+      });
+      return;
+    }
+
+    setIsSubmittingClassicForm(true);
+    try {
+      const res = await apiRequest('POST', '/api/cases', {
+        title: classicFormData.title,
+        description: classicFormData.description,
+        propertyId: classicFormData.propertyId,
+        unitId: classicFormData.unitId || undefined,
+        category: classicFormData.category || "Other / Miscellaneous",
+        priority: classicFormData.priority,
+        status: "New",
+        mediaUrls: uploadedMedia.length > 0 ? uploadedMedia : undefined,
+      });
+
+      if (!res.ok) {
+        throw new Error("Failed to submit case");
+      }
+
+      queryClient.invalidateQueries({ queryKey: ['/api/tenant/cases'] });
+      
+      toast({
+        title: "Request Submitted",
+        description: "Your maintenance request has been submitted successfully.",
+      });
+
+      setClassicFormData({
+        title: "",
+        description: "",
+        propertyId: "",
+        unitId: "",
+        category: "",
+        priority: "Medium",
+      });
+      setUploadedMedia([]);
+      setShowOptionalFields(false);
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Submission Failed",
+        description: error instanceof Error ? error.message : "An error occurred",
+      });
+    } finally {
+      setIsSubmittingClassicForm(false);
+    }
+  };
+
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'Resolved':
@@ -339,21 +431,57 @@ export default function TenantDashboard() {
               </Link>
             </div>
 
-            {/* Maya AI Chat Widget */}
+            {/* Submit Maintenance Request Card */}
             <Card className="border-2 border-primary/20">
               <CardHeader className="pb-3">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                    <Bot className="h-6 w-6 text-primary" />
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                      {submissionMode === "ai" ? (
+                        <Bot className="h-6 w-6 text-primary" />
+                      ) : (
+                        <FileText className="h-6 w-6 text-primary" />
+                      )}
+                    </div>
+                    <div className="flex-1">
+                      <CardTitle>
+                        {submissionMode === "ai" ? "Maya AI Assistant" : "Submit Maintenance Request"}
+                      </CardTitle>
+                      <CardDescription>
+                        {submissionMode === "ai" 
+                          ? "Describe your maintenance issue - feel free to add photos/videos to help clarify"
+                          : "Fill out the form below to submit your maintenance request"
+                        }
+                      </CardDescription>
+                    </div>
                   </div>
-                  <div className="flex-1">
-                    <CardTitle>Maya AI Assistant</CardTitle>
-                    <CardDescription>Describe your maintenance issue - feel free to add photos/videos to help clarify</CardDescription>
+                  <div className="flex gap-2">
+                    <Button
+                      variant={submissionMode === "ai" ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setSubmissionMode("ai")}
+                      data-testid="button-mode-ai"
+                    >
+                      <Bot className="h-4 w-4 mr-1" />
+                      AI
+                    </Button>
+                    <Button
+                      variant={submissionMode === "classic" ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setSubmissionMode("classic")}
+                      data-testid="button-mode-classic"
+                    >
+                      <FileText className="h-4 w-4 mr-1" />
+                      Form
+                    </Button>
                   </div>
                 </div>
               </CardHeader>
 
               <CardContent className="space-y-4">
+                {submissionMode === "ai" ? (
+                  <>
+                {/* AI Mode Content */}
                 {messages.length > 1 && (
                   <div className="max-h-[300px] overflow-auto space-y-4 pb-4 border-b">
                     {messages.slice(1).map((message) => (
@@ -486,6 +614,194 @@ export default function TenantDashboard() {
                     </Button>
                   </div>
                 </div>
+                  </>
+                ) : (
+                  <>
+                {/* Classic Form Mode */}
+                <div className="space-y-4">
+                  {/* Required Fields */}
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-sm font-medium mb-1.5 block">
+                        Issue Title <span className="text-red-500">*</span>
+                      </label>
+                      <Input
+                        placeholder="e.g., Leaky faucet in kitchen"
+                        value={classicFormData.title}
+                        onChange={(e) => setClassicFormData(prev => ({ ...prev, title: e.target.value }))}
+                        data-testid="input-classic-title"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-sm font-medium mb-1.5 block">
+                        Description <span className="text-red-500">*</span>
+                      </label>
+                      <Textarea
+                        placeholder="Please describe the issue in detail..."
+                        value={classicFormData.description}
+                        onChange={(e) => setClassicFormData(prev => ({ ...prev, description: e.target.value }))}
+                        rows={4}
+                        data-testid="textarea-classic-description"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-sm font-medium mb-1.5 block">
+                        Property <span className="text-red-500">*</span>
+                      </label>
+                      <Select
+                        value={classicFormData.propertyId}
+                        onValueChange={(value) => {
+                          setClassicFormData(prev => ({ ...prev, propertyId: value, unitId: "" }));
+                        }}
+                      >
+                        <SelectTrigger data-testid="select-classic-property">
+                          <SelectValue placeholder="Select your property" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {properties.map((property) => (
+                            <SelectItem key={property.id} value={property.id}>
+                              {property.name || `${property.street}, ${property.city}`}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {classicFormData.propertyId && (() => {
+                      const propertyUnits = units.filter(u => u.propertyId === classicFormData.propertyId);
+                      if (propertyUnits.length > 1) {
+                        return (
+                          <div>
+                            <label className="text-sm font-medium mb-1.5 block">Unit (Optional)</label>
+                            <Select
+                              value={classicFormData.unitId}
+                              onValueChange={(value) => setClassicFormData(prev => ({ ...prev, unitId: value }))}
+                            >
+                              <SelectTrigger data-testid="select-classic-unit">
+                                <SelectValue placeholder="Select unit (optional)" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="common">Common Area</SelectItem>
+                                {propertyUnits.map((unit) => (
+                                  <SelectItem key={unit.id} value={unit.id}>
+                                    Unit {unit.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        );
+                      }
+                      return null;
+                    })()}
+                  </div>
+
+                  {/* Optional Fields - Collapsible */}
+                  <Collapsible open={showOptionalFields} onOpenChange={setShowOptionalFields}>
+                    <CollapsibleTrigger asChild>
+                      <Button variant="ghost" className="w-full justify-between" data-testid="button-toggle-optional">
+                        <span className="text-sm font-medium">Optional Information</span>
+                        {showOptionalFields ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                      </Button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="space-y-3 mt-3">
+                      <div>
+                        <label className="text-sm font-medium mb-1.5 block">Category</label>
+                        <Select
+                          value={classicFormData.category}
+                          onValueChange={(value) => setClassicFormData(prev => ({ ...prev, category: value }))}
+                        >
+                          <SelectTrigger data-testid="select-classic-category">
+                            <SelectValue placeholder="Select category (optional)" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {MAINTENANCE_CATEGORIES.map((category) => (
+                              <SelectItem key={category} value={category}>
+                                {category}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div>
+                        <label className="text-sm font-medium mb-1.5 block">Priority</label>
+                        <Select
+                          value={classicFormData.priority}
+                          onValueChange={(value) => setClassicFormData(prev => ({ ...prev, priority: value as any }))}
+                        >
+                          <SelectTrigger data-testid="select-classic-priority">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Low">Low</SelectItem>
+                            <SelectItem value="Medium">Medium (Default)</SelectItem>
+                            <SelectItem value="High">High</SelectItem>
+                            <SelectItem value="Urgent">Urgent</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div>
+                        <label className="text-sm font-medium mb-1.5 block">Photos/Videos (Optional)</label>
+                        {uploadedMedia.length > 0 && (
+                          <div className="text-xs text-muted-foreground mb-2">
+                            📎 {uploadedMedia.length} file{uploadedMedia.length > 1 ? 's' : ''} attached
+                          </div>
+                        )}
+                        <ObjectUploader
+                          maxNumberOfFiles={5}
+                          maxFileSize={10485760}
+                          allowedFileTypes={['image/*', 'video/*']}
+                          note="Upload photos or videos to help us understand the issue better"
+                          onGetUploadParameters={async () => {
+                            const res = await apiRequest('POST', '/api/object-storage/url', {});
+                            const data = await res.json();
+                            return {
+                              method: "PUT" as const,
+                              url: data.url,
+                            };
+                          }}
+                          onComplete={(result) => {
+                            const urls = result.successful.map((file: any) => file.uploadURL.split('?')[0]);
+                            setUploadedMedia(prev => [...prev, ...urls]);
+                            toast({
+                              title: "Files uploaded",
+                              description: `${urls.length} file(s) attached successfully`,
+                            });
+                          }}
+                          buttonClassName="w-full"
+                        >
+                          <Camera className="h-4 w-4 mr-2" />
+                          Upload Photos/Videos
+                        </ObjectUploader>
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
+
+                  <Button
+                    onClick={handleClassicFormSubmit}
+                    disabled={isSubmittingClassicForm || !classicFormData.title || !classicFormData.description || !classicFormData.propertyId}
+                    className="w-full"
+                    data-testid="button-submit-classic"
+                  >
+                    {isSubmittingClassicForm ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Submitting...
+                      </>
+                    ) : (
+                      <>
+                        <Send className="h-4 w-4 mr-2" />
+                        Submit Request
+                      </>
+                    )}
+                  </Button>
+                </div>
+                  </>
+                )}
               </CardContent>
             </Card>
 
