@@ -3545,69 +3545,73 @@ function ProposalCard({
                   </CardContent>
                 </Card>
                 
-                {!showRequestDifferentTime ? (
-                  <div className="flex gap-2">
-                    <Button
-                      onClick={() => onSelectSlot(proposal.slots[0].id)}
-                      className="flex-1 bg-green-600 hover:bg-green-700"
-                      data-testid={`button-approve-time-${proposalIndex}`}
-                    >
-                      Approve Time
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="flex-1"
-                      onClick={() => setShowRequestDifferentTime(true)}
-                      data-testid={`button-request-different-time-${proposalIndex}`}
-                    >
-                      Request Different Time
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-3 border-t pt-3">
-                    <div>
-                      <label className="text-sm font-medium mb-1 block">
-                        What times work best for you?
-                      </label>
-                      <Textarea
-                        value={requestReason}
-                        onChange={(e) => setRequestReason(e.target.value)}
-                        placeholder="e.g., I'm available mornings (8-11am) or afternoons after 3pm on weekdays"
-                        className="mt-1"
-                        rows={3}
-                        data-testid={`input-request-reason-${proposalIndex}`}
-                      />
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Optional: Share your preferred times (morning, afternoon, evening) or specific days
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        onClick={() => {
-                          onRequestDifferentTime?.({ proposalId: proposal.id, reason: requestReason });
-                          setShowRequestDifferentTime(false);
-                          setRequestReason("");
-                        }}
-                        disabled={isRequestDifferentTimePending}
-                        variant="default"
-                        className="flex-1"
-                        data-testid={`button-confirm-request-${proposalIndex}`}
-                      >
-                        {isRequestDifferentTimePending ? "Sending..." : "Send Request"}
-                      </Button>
-                      <Button
-                        onClick={() => {
-                          setShowRequestDifferentTime(false);
-                          setRequestReason("");
-                        }}
-                        variant="outline"
-                        className="flex-1"
-                        data-testid={`button-cancel-request-${proposalIndex}`}
-                      >
-                        Cancel
-                      </Button>
-                    </div>
-                  </div>
+                {proposal.status === 'pending' && (
+                  <>
+                    {!showRequestDifferentTime ? (
+                      <div className="flex gap-2">
+                        <Button
+                          onClick={() => onSelectSlot(proposal.slots[0].id)}
+                          className="flex-1 bg-green-600 hover:bg-green-700"
+                          data-testid={`button-approve-time-${proposalIndex}`}
+                        >
+                          Approve Time
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="flex-1"
+                          onClick={() => setShowRequestDifferentTime(true)}
+                          data-testid={`button-request-different-time-${proposalIndex}`}
+                        >
+                          Request Different Time
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3 border-t pt-3">
+                        <div>
+                          <label className="text-sm font-medium mb-1 block">
+                            What times work best for you?
+                          </label>
+                          <Textarea
+                            value={requestReason}
+                            onChange={(e) => setRequestReason(e.target.value)}
+                            placeholder="e.g., I'm available mornings (8-11am) or afternoons after 3pm on weekdays"
+                            className="mt-1"
+                            rows={3}
+                            data-testid={`input-request-reason-${proposalIndex}`}
+                          />
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Optional: Share your preferred times (morning, afternoon, evening) or specific days
+                          </p>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            onClick={() => {
+                              onRequestDifferentTime?.({ proposalId: proposal.id, reason: requestReason });
+                              setShowRequestDifferentTime(false);
+                              setRequestReason("");
+                            }}
+                            disabled={isRequestDifferentTimePending}
+                            variant="default"
+                            className="flex-1"
+                            data-testid={`button-confirm-request-${proposalIndex}`}
+                          >
+                            {isRequestDifferentTimePending ? "Sending..." : "Send Request"}
+                          </Button>
+                          <Button
+                            onClick={() => {
+                              setShowRequestDifferentTime(false);
+                              setRequestReason("");
+                            }}
+                            variant="outline"
+                            className="flex-1"
+                            data-testid={`button-cancel-request-${proposalIndex}`}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             ) : (
