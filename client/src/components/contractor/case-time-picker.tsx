@@ -131,17 +131,36 @@ export default function CaseTimePicker({
         }) as unknown as ConflictCheck;
         setConflictCheck(result);
         
-        // Automatically notify parent of the selected time slot (if no conflict)
-        if (onScheduled && !result.hasConflict) {
-          onScheduled({
-            startTime: startDateTime.toISOString(),
-            endTime: endDateTime.toISOString(),
-            durationMinutes,
-            notes
-          });
+        // Automatically notify parent of the selected time slot (ONLY if no conflict)
+        if (onScheduled) {
+          if (!result.hasConflict) {
+            onScheduled({
+              startTime: startDateTime.toISOString(),
+              endTime: endDateTime.toISOString(),
+              durationMinutes,
+              notes
+            });
+          } else {
+            // Clear the parent's slot when there's a conflict
+            onScheduled({
+              startTime: "",
+              endTime: "",
+              durationMinutes: 0,
+              notes: ""
+            });
+          }
         }
       } catch (error) {
         console.error("Error checking conflicts:", error);
+        // On error, also clear the slot to be safe
+        if (onScheduled) {
+          onScheduled({
+            startTime: "",
+            endTime: "",
+            durationMinutes: 0,
+            notes: ""
+          });
+        }
       }
     };
 

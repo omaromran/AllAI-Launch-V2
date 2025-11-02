@@ -891,7 +891,13 @@ export default function ContractorDashboard() {
                   priority={proposingCase.priority}
                   onScheduled={(slot) => {
                     console.log("📅 Time slot selected:", slot);
-                    setProposedSlot(slot);
+                    // Only set the slot if it has valid start/end times
+                    if (slot.startTime && slot.endTime && slot.durationMinutes > 0) {
+                      setProposedSlot(slot);
+                    } else {
+                      // Clear the slot if there's a conflict
+                      setProposedSlot(null);
+                    }
                   }}
                 />
               );
