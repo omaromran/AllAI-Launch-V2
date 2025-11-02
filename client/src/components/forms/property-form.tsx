@@ -819,31 +819,11 @@ export default function PropertyForm({ entities, onSubmit, onCancel, isLoading, 
             </CollapsibleTrigger>
             <CollapsibleContent>
               <CardContent className="space-y-4 pt-0">
-            {/* Only show checkbox for single-unit properties */}
+            {/* Concise explanation for single-unit properties */}
             {form.watch("type") !== "Residential Building" && form.watch("type") !== "Commercial Building" && (
-              <FormField
-                control={form.control}
-                name="createDefaultUnit"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                        data-testid="checkbox-create-default-unit"
-                      />
-                    </FormControl>
-                    <div className="space-y-1 leading-none">
-                      <FormLabel>
-                        Create a default unit for this property
-                      </FormLabel>
-                      <p className="text-sm text-muted-foreground">
-                        Recommended - helps track tenant details, rent amounts, and equipment maintenance
-                      </p>
-                    </div>
-                  </FormItem>
-                )}
-              />
+              <div className="text-sm text-muted-foreground pb-2">
+                Track unit details (name, sq ft, bedrooms, rent), equipment, and notes to manage tenants and maintenance effectively.
+              </div>
             )}
 
             {/* For buildings, show direct unit setup message */}
@@ -861,24 +841,6 @@ export default function PropertyForm({ entities, onSubmit, onCancel, isLoading, 
               </div>
             )}
             
-            {/* Recommendation when units not set up - only for single-unit properties */}
-            {!form.watch("createDefaultUnit") && form.watch("type") !== "Residential Building" && form.watch("type") !== "Commercial Building" && (
-              <div className="p-4 border rounded-lg bg-blue-50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800">
-                <div className="flex items-start space-x-3">
-                  <div className="flex-shrink-0">
-                    <Home className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5" />
-                  </div>
-                  <div className="space-y-2">
-                    <h4 className="font-medium text-blue-900 dark:text-blue-100">
-                      Consider Setting Up Units Later
-                    </h4>
-                    <p className="text-sm text-blue-800 dark:text-blue-200">
-                      Units help track tenants, rent, equipment maintenance.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
             
             {/* Number of Units Selection - Show directly for buildings */}
             {(form.watch("type") === "Residential Building" || form.watch("type") === "Commercial Building") && (
@@ -914,10 +876,17 @@ export default function PropertyForm({ entities, onSubmit, onCancel, isLoading, 
               />
             )}
             
-            {/* Single Unit Setup - Show for single-unit properties when createDefaultUnit is checked OR when editing existing unit */}
-            {(form.watch("createDefaultUnit") || (initialData as any)?.hasExistingUnit) && form.watch("type") !== "Residential Building" && form.watch("type") !== "Commercial Building" && (
-              <div className="space-y-4 p-4 border rounded-lg bg-muted/50">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Single Unit Setup - Always show for single-unit properties */}
+            {form.watch("type") !== "Residential Building" && form.watch("type") !== "Commercial Building" && (
+              <div className="space-y-3">
+                {/* 1. Unit Details */}
+                <Card className="border-l-4 border-l-blue-500">
+                  <CardHeader className="p-4">
+                    <h4 className="text-sm font-medium">Unit Details</h4>
+                    <p className="text-xs text-muted-foreground mt-1">Basic information about this unit</p>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
                     name="defaultUnit.label"
@@ -1047,51 +1016,56 @@ export default function PropertyForm({ entities, onSubmit, onCancel, isLoading, 
                       </FormItem>
                     )}
                   />
-                </div>
-
-                {/* Equipment Management Info Box */}
-                <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg">
-                  <div className="flex items-start gap-2">
-                    <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
-                    <div className="flex-1">
-                      <p className="text-xs text-blue-900 dark:text-blue-100 font-medium mb-1">
-                        Track Equipment for Better Insights
-                      </p>
-                      <p className="text-xs text-blue-700 dark:text-blue-300 mb-2">
-                        Add HVAC, water heaters, and appliances now to enable predictive maintenance tracking, automated replacement cost estimates, and lifespan monitoring.
-                      </p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleAddEquipment}
-                        className="border-blue-300 dark:border-blue-700 hover:bg-blue-100 dark:hover:bg-blue-900"
-                        data-testid="button-add-equipment"
-                      >
-                        <Wrench className="h-3 w-3 mr-1" />
-                        Add Equipment
-                      </Button>
                     </div>
-                  </div>
-                </div>
+                  </CardContent>
+                </Card>
 
-                <FormField
-                  control={form.control}
-                  name="defaultUnit.notes"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Unit Notes (Optional)</FormLabel>
-                      <FormControl>
-                        <Textarea 
-                          placeholder="Notes about this unit..." 
-                          {...field}
-                          data-testid="textarea-unit-notes" 
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                {/* 2. Equipment */}
+                <Card className="border-l-4 border-l-blue-500">
+                  <CardHeader className="p-4">
+                    <h4 className="text-sm font-medium">Equipment</h4>
+                    <p className="text-xs text-muted-foreground mt-1">Track HVAC, appliances, and fixtures for maintenance insights</p>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleAddEquipment}
+                      className="w-full border-blue-300 dark:border-blue-700 hover:bg-blue-100 dark:hover:bg-blue-900"
+                      data-testid="button-add-equipment"
+                    >
+                      <Wrench className="h-3 w-3 mr-1" />
+                      Add Equipment
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                {/* 3. Notes */}
+                <Card className="border-l-4 border-l-blue-500">
+                  <CardHeader className="p-4">
+                    <h4 className="text-sm font-medium">Notes</h4>
+                    <p className="text-xs text-muted-foreground mt-1">Additional information about this unit</p>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <FormField
+                      control={form.control}
+                      name="defaultUnit.notes"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormControl>
+                            <Textarea 
+                              placeholder="Notes about this unit..." 
+                              {...field}
+                              data-testid="textarea-unit-notes" 
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </CardContent>
+                </Card>
               </div>
             )}
             
