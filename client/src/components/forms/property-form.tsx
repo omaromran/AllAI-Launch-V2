@@ -1750,125 +1750,7 @@ export default function PropertyForm({ entities, onSubmit, onCancel, isLoading, 
             <CollapsibleContent>
               <CardContent className="space-y-3 pt-0">
                 
-                {/* 1. Purchase Details Subsection */}
-                <Collapsible open={openPurchaseDetails} onOpenChange={setOpenPurchaseDetails}>
-                  <Card className="border-l-4 border-l-blue-500">
-                    <CollapsibleTrigger asChild>
-                      <CardHeader className="cursor-pointer hover:bg-muted/30 transition-colors p-4">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <DollarSign className="h-4 w-4 text-blue-600" />
-                            <h4 className="text-sm font-medium">Purchase Details</h4>
-                          </div>
-                          <ChevronDown className={`h-4 w-4 transition-transform ${openPurchaseDetails ? 'rotate-180' : ''}`} />
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">Original purchase price and acquisition information</p>
-                      </CardHeader>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent>
-                      <CardContent className="space-y-4 pt-0">
-                        {/* Purchase Price */}
-                        <FormField
-                          control={form.control}
-                          name="purchasePrice"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Total Purchase Price</FormLabel>
-                              <FormControl>
-                                <div className="relative">
-                                  <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                                  <Input
-                                    type="number"
-                                    step="any"
-                                    placeholder="500000"
-                                    className="pl-9"
-                                    {...field}
-                                    onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}
-                                    data-testid="input-purchase-price"
-                                  />
-                                </div>
-                              </FormControl>
-                              <p className="text-xs text-muted-foreground">
-                                Total property purchase price. Auto-fills with property value above. <strong>Edit this if you purchased at a different price than current value.</strong>
-                              </p>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-
-                        {/* Down Payment */}
-                        <FormField
-                          control={form.control}
-                          name="downPayment"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Down Payment & Cash Invested</FormLabel>
-                              <FormControl>
-                                <div className="relative">
-                                  <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                                  <Input
-                                    type="text"
-                                    inputMode="decimal"
-                                    placeholder="100,000"
-                                    className="pl-9"
-                                    key={`down-payment-${(initialData as any)?.id || 'new'}`}
-                                    value={field.value ? Number(field.value).toLocaleString() : ""}
-                                    onChange={(e) => {
-                                      const rawValue = e.target.value.replace(/,/g, '');
-                                      const numericValue = rawValue === '' ? undefined : parseFloat(rawValue);
-                                      field.onChange(numericValue);
-                                    }}
-                                    onBlur={(e) => {
-                                      const rawValue = e.target.value.replace(/,/g, '');
-                                      const numericValue = rawValue === '' ? undefined : parseFloat(rawValue);
-                                      if (!isNaN(numericValue || 0)) {
-                                        field.onChange(numericValue);
-                                        if (numericValue) {
-                                          e.target.value = numericValue.toLocaleString();
-                                        }
-                                      }
-                                    }}
-                                    data-testid="input-down-payment"
-                                  />
-                                </div>
-                              </FormControl>
-                              <p className="text-xs text-muted-foreground">
-                                Total cash invested (down payment + closing costs). Used for cash-on-cash return calculations.
-                              </p>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-
-                        {/* Acquisition Date */}
-                        <FormField
-                          control={form.control}
-                          name="acquisitionDate"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Acquisition Date</FormLabel>
-                              <FormControl>
-                                <Input
-                                  type="date"
-                                  {...field}
-                                  value={field.value ? new Date(field.value).toISOString().split('T')[0] : ''}
-                                  onChange={(e) => field.onChange(e.target.value ? new Date(e.target.value) : undefined)}
-                                  data-testid="input-acquisition-date"
-                                />
-                              </FormControl>
-                              <p className="text-xs text-muted-foreground">
-                                Date property was acquired. Used for partial-year calculations and mortgage payment start.
-                              </p>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </CardContent>
-                    </CollapsibleContent>
-                  </Card>
-                </Collapsible>
-
-                {/* 2. Property Value Subsection */}
+                {/* 1. Property Value Subsection */}
                 <Collapsible open={openPropertyValue} onOpenChange={setOpenPropertyValue}>
                   <Card className="border-l-4 border-l-blue-500">
                     <CollapsibleTrigger asChild>
@@ -1993,6 +1875,139 @@ export default function PropertyForm({ entities, onSubmit, onCancel, isLoading, 
                   </Card>
                 </Collapsible>
 
+                {/* 2. Purchase Details Subsection */}
+                <Collapsible open={openPurchaseDetails} onOpenChange={setOpenPurchaseDetails}>
+                  <Card className="border-l-4 border-l-blue-500">
+                    <CollapsibleTrigger asChild>
+                      <CardHeader className="cursor-pointer hover:bg-muted/30 transition-colors p-4">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <DollarSign className="h-4 w-4 text-blue-600" />
+                            <h4 className="text-sm font-medium">Purchase Details</h4>
+                          </div>
+                          <ChevronDown className={`h-4 w-4 transition-transform ${openPurchaseDetails ? 'rotate-180' : ''}`} />
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">Purchase price, down payment, and acquisition date</p>
+                      </CardHeader>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <CardContent className="space-y-4 pt-0">
+                        {/* Purchase Price */}
+                        <FormField
+                          control={form.control}
+                          name="purchasePrice"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Total Purchase Price</FormLabel>
+                              <FormControl>
+                                <div className="relative">
+                                  <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+                                  <Input
+                                    type="text"
+                                    inputMode="decimal"
+                                    placeholder="500,000"
+                                    className="pl-9"
+                                    key={`purchase-price-${(initialData as any)?.id || 'new'}`}
+                                    value={field.value ? Number(field.value).toLocaleString() : ""}
+                                    onChange={(e) => {
+                                      const rawValue = e.target.value.replace(/,/g, '');
+                                      const numericValue = rawValue === '' ? undefined : parseFloat(rawValue);
+                                      field.onChange(numericValue);
+                                    }}
+                                    onBlur={(e) => {
+                                      const rawValue = e.target.value.replace(/,/g, '');
+                                      const numericValue = rawValue === '' ? undefined : parseFloat(rawValue);
+                                      if (!isNaN(numericValue || 0)) {
+                                        field.onChange(numericValue);
+                                        if (numericValue) {
+                                          e.target.value = numericValue.toLocaleString();
+                                        }
+                                      }
+                                    }}
+                                    data-testid="input-purchase-price"
+                                  />
+                                </div>
+                              </FormControl>
+                              <p className="text-xs text-muted-foreground">
+                                Total property purchase price. Auto-fills with property value above. <strong>Edit this if you purchased at a different price than current value.</strong>
+                              </p>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        {/* Down Payment */}
+                        <FormField
+                          control={form.control}
+                          name="downPayment"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Down Payment & Cash Invested</FormLabel>
+                              <FormControl>
+                                <div className="relative">
+                                  <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+                                  <Input
+                                    type="text"
+                                    inputMode="decimal"
+                                    placeholder="100,000"
+                                    className="pl-9"
+                                    key={`down-payment-${(initialData as any)?.id || 'new'}`}
+                                    value={field.value ? Number(field.value).toLocaleString() : ""}
+                                    onChange={(e) => {
+                                      const rawValue = e.target.value.replace(/,/g, '');
+                                      const numericValue = rawValue === '' ? undefined : parseFloat(rawValue);
+                                      field.onChange(numericValue);
+                                    }}
+                                    onBlur={(e) => {
+                                      const rawValue = e.target.value.replace(/,/g, '');
+                                      const numericValue = rawValue === '' ? undefined : parseFloat(rawValue);
+                                      if (!isNaN(numericValue || 0)) {
+                                        field.onChange(numericValue);
+                                        if (numericValue) {
+                                          e.target.value = numericValue.toLocaleString();
+                                        }
+                                      }
+                                    }}
+                                    data-testid="input-down-payment"
+                                  />
+                                </div>
+                              </FormControl>
+                              <p className="text-xs text-muted-foreground">
+                                Total cash invested (down payment + closing costs). Used for cash-on-cash return calculations.
+                              </p>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        {/* Acquisition Date */}
+                        <FormField
+                          control={form.control}
+                          name="acquisitionDate"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Acquisition Date</FormLabel>
+                              <FormControl>
+                                <Input
+                                  type="date"
+                                  {...field}
+                                  value={field.value ? new Date(field.value).toISOString().split('T')[0] : ''}
+                                  onChange={(e) => field.onChange(e.target.value ? new Date(e.target.value) : undefined)}
+                                  data-testid="input-acquisition-date"
+                                />
+                              </FormControl>
+                              <p className="text-xs text-muted-foreground">
+                                Date property was acquired. Used for partial-year calculations and mortgage payment start.
+                              </p>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </CardContent>
+                    </CollapsibleContent>
+                  </Card>
+                </Collapsible>
+
                 {/* 3. Primary Mortgage Subsection */}
                 <Collapsible open={openPrimaryMortgage} onOpenChange={setOpenPrimaryMortgage}>
                   <Card className="border-l-4 border-l-blue-500">
@@ -2000,7 +2015,7 @@ export default function PropertyForm({ entities, onSubmit, onCancel, isLoading, 
                       <CardHeader className="cursor-pointer hover:bg-muted/30 transition-colors p-4">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
-                            <DollarSign className="h-4 w-4 text-blue-600" />
+                            <Home className="h-4 w-4 text-blue-600" />
                             <h4 className="text-sm font-medium">Primary Mortgage</h4>
                           </div>
                           <ChevronDown className={`h-4 w-4 transition-transform ${openPrimaryMortgage ? 'rotate-180' : ''}`} />
