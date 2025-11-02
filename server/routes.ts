@@ -4515,36 +4515,149 @@ Respond with valid JSON: {"tldr": "summary", "bullets": ["facts"], "actions": [{
       const contractor = await storage.getContractor(contractorId);
       if (!contractor) return res.status(404).json({ message: "Contractor not found" });
 
-      const duration = durationMinutes || smartCase.aiSuggestedDurationMinutes || 120; // Default 2 hours
-
-      // Determine urgency-based time window
-      const now = new Date();
-      let suggestedTime: Date;
-      
-      if (smartCase.priority === 'Urgent' || smartCase.category?.toLowerCase().includes('emergency')) {
-        // Emergency: Suggest next available slot (within 4 hours)
-        suggestedTime = new Date(now.getTime() + 1 * 60 * 60 * 1000); // 1 hour from now
-      } else if (smartCase.priority === 'High') {
-        // High priority: Within 24 hours
-        suggestedTime = new Date(now.getTime() + 8 * 60 * 60 * 1000); // 8 hours from now (next business day)
-      } else {
-        // Normal: Within 2-3 business days
-        suggestedTime = new Date(now.getTime() + 48 * 60 * 60 * 1000); // 2 days from now
+      // Get property timezone (default to America/New_York if not available)
+      let propertyTimezone = 'America/New_York';
+      if (smartCase.propertyId) {
+        const property = await storage.getProperty(smartCase.propertyId);
+        if (property) {
+          const { getTimezoneFromAddress } = await import('./utils/timezone');
+          propertyTimezone = getTimezoneFromAddress(property.city, property.state);
+        }
       }
 
-      // Round to next hour
-      suggestedTime.setMinutes(0, 0, 0);
+      const duration = durationMinutes || smartCase.aiSuggestedDurationMinutes || 120; // Default 2 hours
+
+      // Get all appointments to check availability
+      const allAppointments = await storage.getAppointments(org.id);
+      
+      // Filter contractor's scheduled appointments
+      const contractorAppointments = allAppointments.filter((apt: any) => 
+        apt.contractorId === contractor.id && 
+        (apt.status === 'Scheduled' || apt.status === 'In Progress' || apt.status === 'Confirmed')
+      );
+
+      // Filter tenant's scheduled appointments (if tenant exists)
+      let tenantAppointments: any[] = [];
+      if (smartCase.reporterUserId) {
+        const tenantUser = await storage.getUser(smartCase.reporterUserId);
+        if (tenantUser) {
+          tenantAppointments = allAppointments.filter((apt: any) => 
+            apt.tenantUserId === tenantUser.id && 
+            (apt.status === 'Scheduled' || apt.status === 'In Progress' || apt.status === 'Confirmed')
+          );
+        }
+      }
+
+      // Helper to check if a time slot conflicts with existing appointments
+      const hasConflict = (start: Date, end: Date): boolean => {
+        // Check contractor conflicts
+        for (const apt of contractorAppointments) {
+          const aptStart = new Date(apt.scheduledStartAt);
+          const aptEnd = new Date(apt.scheduledEndAt);
+          if (start < aptEnd && aptStart < end) {
+            return true;
+          }
+        }
+        // Check tenant conflicts
+        for (const apt of tenantAppointments) {
+          const aptStart = new Date(apt.scheduledStartAt);
+          const aptEnd = new Date(apt.scheduledEndAt);
+          if (start < aptEnd && aptStart < end) {
+            return true;
+          }
+        }
+        return false;
+      };
+
+      // Helper to check if a time slot (start to end) is within business hours (in property's local time)
+      const { toZonedTime } = await import('date-fns-tz');
+      const isBusinessHours = (utcStartTime: Date, utcEndTime: Date): boolean => {
+        const localStartTime = toZonedTime(utcStartTime, propertyTimezone);
+        const localEndTime = toZonedTime(utcEndTime, propertyTimezone);
+        const startHour = localStartTime.getHours();
+        const endHour = localEndTime.getHours();
+        const endMinute = localEndTime.getMinutes();
+        
+        // Start must be at or after 8 AM and before 6 PM
+        // End must be at or before 6 PM (18:00)
+        return startHour >= 8 && startHour < 18 && (endHour < 18 || (endHour === 18 && endMinute === 0));
+      };
+
+      // Determine urgency-based search window and initial time
+      const now = new Date();
+      let minStartDelay: number; // Minimum hours before starting search
+      let maxSearchHours: number;
+      let urgencyReason: string;
+      
+      if (smartCase.priority === 'Urgent' || smartCase.category?.toLowerCase().includes('emergency')) {
+        // Emergency: Search within next 24 hours, start ASAP (minimum 1 hour)
+        minStartDelay = 1;
+        maxSearchHours = 24;
+        urgencyReason = 'Emergency - searching for immediate availability';
+      } else if (smartCase.priority === 'High') {
+        // High priority: Search within 48 hours, prefer next business day
+        minStartDelay = 8;
+        maxSearchHours = 48;
+        urgencyReason = 'High priority - searching within 48 hours';
+      } else {
+        // Normal: Search within 7 days, start in 2 days
+        minStartDelay = 48;
+        maxSearchHours = 168; // 7 days
+        urgencyReason = 'Normal priority - searching within 7 days';
+      }
+
+      // Calculate search start time, rounding UP to next hour to ensure minimum delay
+      const searchStartTime = new Date(now.getTime() + minStartDelay * 60 * 60 * 1000);
+      searchStartTime.setMinutes(0, 0, 0);
+      // If rounding down made it too soon, add another hour
+      if (searchStartTime.getTime() < now.getTime() + minStartDelay * 60 * 60 * 1000) {
+        searchStartTime.setTime(searchStartTime.getTime() + 60 * 60 * 1000);
+      }
+
+      // Find the next available slot
+      let suggestedTime: Date | null = null;
+      const searchEndTime = new Date(searchStartTime.getTime() + maxSearchHours * 60 * 60 * 1000);
+      
+      // Search in 1-hour increments for an available slot
+      let currentTime = new Date(searchStartTime);
+      while (currentTime < searchEndTime) {
+        const slotEnd = new Date(currentTime.getTime() + duration * 60 * 1000);
+        
+        // Only suggest slots where BOTH start and end are within business hours (in property's local timezone)
+        if (isBusinessHours(currentTime, slotEnd)) {
+          if (!hasConflict(currentTime, slotEnd)) {
+            suggestedTime = currentTime;
+            break;
+          }
+        }
+        
+        // Move to next hour
+        currentTime = new Date(currentTime.getTime() + 60 * 60 * 1000);
+      }
+
+      // If no slot found within urgency window, return error
+      if (!suggestedTime) {
+        console.log(`⚠️ No available slot found within ${maxSearchHours}h urgency window for ${smartCase.priority} priority`);
+        return res.status(409).json({ 
+          message: `No available time slots found within the ${urgencyReason.toLowerCase()}. Please contact the contractor directly or adjust the urgency level.`,
+          noAvailability: true,
+          searchedHours: maxSearchHours,
+          priority: smartCase.priority
+        });
+      }
 
       const suggestedEnd = new Date(suggestedTime.getTime() + duration * 60 * 1000);
+
+      console.log(`🤖 AI suggested time: ${suggestedTime.toISOString()} (${urgencyReason}, timezone: ${propertyTimezone})`);
 
       res.json({
         suggestedStartTime: suggestedTime.toISOString(),
         suggestedEndTime: suggestedEnd.toISOString(),
         durationMinutes: duration,
-        urgencyReason: smartCase.priority === 'Urgent' ? 'Emergency - immediate response needed' : 
-                       smartCase.priority === 'High' ? 'High priority - respond within 24 hours' :
-                       'Normal priority - schedule within 2-3 business days',
-        priority: smartCase.priority
+        urgencyReason,
+        priority: smartCase.priority,
+        availabilityChecked: true,
+        timezone: propertyTimezone
       });
     } catch (error) {
       console.error("Error generating time suggestions:", error);
