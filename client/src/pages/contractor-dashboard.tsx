@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Calendar, Clock, MapPin, Heart, CheckCircle, AlertTriangle } from "lucide-react";
+import { Calendar, Clock, MapPin, Heart, CheckCircle, AlertTriangle, Bell } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { format } from "date-fns";
@@ -139,9 +139,14 @@ const CaseCard = ({
 
   // Check if there's a countered proposal
   const hasCounteredProposal = case_.proposals?.some(p => p.status === 'countered');
+  
+  // Debug logging
+  if (case_.proposals && case_.proposals.length > 0) {
+    console.log(`📋 Case "${case_.title}" has ${case_.proposals.length} proposals:`, case_.proposals.map(p => p.status));
+  }
 
   return (
-    <Card className="hover:shadow-md transition-shadow">
+    <Card className={cn("hover:shadow-md transition-shadow", hasCounteredProposal && "border-2 border-amber-400")}>
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between">
           <div className="flex-1">
@@ -155,11 +160,6 @@ const CaseCard = ({
                 case_.locationText || 'Location TBD'
               }
             </CardDescription>
-            {hasCounteredProposal && (
-              <Badge variant="outline" className="mt-2 bg-amber-50 text-amber-700 border-amber-300" data-testid={`badge-time-change-${case_.id}`}>
-                Time Change Requested
-              </Badge>
-            )}
           </div>
           <div className="flex items-center gap-2">
             <Button
@@ -179,6 +179,12 @@ const CaseCard = ({
               />
             </Button>
             <div className="flex flex-col gap-2">
+              {hasCounteredProposal && (
+                <Badge className="bg-amber-500 hover:bg-amber-600 text-white border-0 font-semibold" data-testid={`badge-time-change-${case_.id}`}>
+                  <Bell className="h-3 w-3 mr-1" />
+                  Time Change
+                </Badge>
+              )}
               <Badge variant="outline" className={PRIORITY_COLORS[case_.priority as keyof typeof PRIORITY_COLORS] || "bg-gray-100"}>
                 {case_.priority}
               </Badge>
