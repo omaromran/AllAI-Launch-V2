@@ -4461,7 +4461,7 @@ Respond with valid JSON: {"tldr": "summary", "bullets": ["facts"], "actions": [{
       // Check appointments
       const appointments = await storage.getContractorAppointments(contractor.id);
       const appointmentConflicts = appointments.filter((apt: any) => {
-        if (apt.status !== 'scheduled' && apt.status !== 'in_progress' && apt.status !== 'confirmed') {
+        if (apt.status !== 'Scheduled' && apt.status !== 'In Progress' && apt.status !== 'Confirmed') {
           return false;
         }
         const aptStart = new Date(apt.scheduledStartAt);
@@ -6070,7 +6070,7 @@ Consider:
       const contractorAppointments = allAppointments.filter((apt: any) => {
         // Filter to only this contractor's appointments
         return apt.contractorId === contractor.id && 
-               (apt.status === 'scheduled' || apt.status === 'in_progress' || apt.status === 'confirmed' || apt.status === 'pending');
+               (apt.status === 'Scheduled' || apt.status === 'In Progress' || apt.status === 'Confirmed');
       });
 
       const contractorConflictingSlots: number[] = [];
@@ -6100,7 +6100,7 @@ Consider:
         const tenantAppointments = allAppointments.filter((apt: any) => {
           // Filter to only this tenant's appointments that are scheduled or in progress
           return apt.tenantUserId === tenantUser?.id && 
-                 (apt.status === 'scheduled' || apt.status === 'in_progress' || apt.status === 'confirmed');
+                 (apt.status === 'Scheduled' || apt.status === 'In Progress' || apt.status === 'Confirmed');
         });
 
         const conflictingSlots: number[] = [];
@@ -6403,7 +6403,7 @@ Consider:
         const allAppointments = await storage.getAppointments(smartCase.orgId);
         const tenantAppointments = allAppointments.filter((apt: any) => {
           return apt.tenantUserId === smartCase.reporterUserId && 
-                 (apt.status === 'scheduled' || apt.status === 'in_progress' || apt.status === 'confirmed');
+                 (apt.status === 'Scheduled' || apt.status === 'In Progress' || apt.status === 'Confirmed');
         });
 
         const hasTimeConflict = (start1: Date, end1: Date, start2: Date, end2: Date): boolean => {
