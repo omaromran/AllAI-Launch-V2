@@ -458,6 +458,27 @@ export default function EquipmentManagementModal({
     }));
   };
 
+  // Helper to get adjusted lifespan values for roof based on material
+  const getAdjustedLifespanValues = (itemType: string, roofMaterial?: string) => {
+    if (itemType !== 'roof' || !roofMaterial) {
+      // For non-roof items, return catalog defaults
+      const catalogItem = catalog.find(c => c.type === itemType);
+      return catalogItem ? {
+        defaultYears: catalogItem.defaultLifespanYears,
+        range: catalogItem.lifespanRange
+      } : { defaultYears: 15, range: { min: 10, max: 20 } };
+    }
+
+    // For roof items, return material-specific values
+    const materialRanges: Record<string, { defaultYears: number; range: { min: number; max: number } }> = {
+      'asphalt_shingles': { defaultYears: 22, range: { min: 15, max: 30 } },
+      'flat_rubber': { defaultYears: 30, range: { min: 20, max: 40 } },
+      'metal': { defaultYears: 55, range: { min: 40, max: 70 } },
+    };
+
+    return materialRanges[roofMaterial] || materialRanges['asphalt_shingles'];
+  };
+
   const addCustomEquipment = () => {
     const customType = `custom_${Date.now()}_${customEquipmentCounter}`;
     setCustomEquipmentCounter(prev => prev + 1);
@@ -725,6 +746,7 @@ export default function EquipmentManagementModal({
                         {groupedCatalog[category].map(item => {
                           const eq = equipmentData[item.type];
                           const age = eq ? currentYear - eq.installYear : 0;
+                          const adjustedLifespan = getAdjustedLifespanValues(item.type, eq?.roofMaterial);
 
                           return (
                             <Card key={item.type} className={eq?.selected ? "border-primary" : ""}>
@@ -772,13 +794,13 @@ export default function EquipmentManagementModal({
                                           <div className="space-y-2">
                                             <div className="flex items-center justify-between text-xs">
                                               <span className="font-medium">Lifespan (years)</span>
-                                              <span className="text-muted-foreground">Default: {item.defaultLifespanYears}y</span>
+                                              <span className="text-muted-foreground">Default: {adjustedLifespan.defaultYears}y</span>
                                             </div>
                                             <div className="flex items-center gap-2">
                                               <Input
                                                 type="number"
                                                 min={1}
-                                                value={eq.customLifespan || item.defaultLifespanYears}
+                                                value={eq.customLifespan || adjustedLifespan.defaultYears}
                                                 onChange={(e) => {
                                                   const val = parseInt(e.target.value);
                                                   if (!isNaN(val) && val >= 1) {
@@ -788,7 +810,7 @@ export default function EquipmentManagementModal({
                                                 className="h-9"
                                                 data-testid={`input-lifespan-${item.type}`}
                                               />
-                                              {eq.customLifespan && eq.customLifespan !== item.defaultLifespanYears && (
+                                              {eq.customLifespan && eq.customLifespan !== adjustedLifespan.defaultYears && (
                                                 <Button
                                                   type="button"
                                                   variant="ghost"
@@ -802,7 +824,7 @@ export default function EquipmentManagementModal({
                                               )}
                                             </div>
                                             <div className="text-xs text-muted-foreground">
-                                              Suggested range: {item.lifespanRange.min}-{item.lifespanRange.max}y
+                                              Suggested range: {adjustedLifespan.range.min}-{adjustedLifespan.range.max}y
                                             </div>
                                           </div>
                                         </div>
