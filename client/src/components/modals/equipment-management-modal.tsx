@@ -772,12 +772,48 @@ export default function EquipmentManagementModal({
 
                                     {eq?.selected && (
                                       <>
+                                        {/* Age Progress Visualization */}
+                                        <div className="mt-3 space-y-2">
+                                          <div className="flex items-center justify-between text-xs">
+                                            <span className="font-medium">Equipment Age</span>
+                                            <span className="font-medium text-blue-600 dark:text-blue-400">
+                                              {age}y / {eq.customLifespan || adjustedLifespan.defaultYears}y expected
+                                            </span>
+                                          </div>
+                                          {(() => {
+                                            const expectedLifespan = eq.customLifespan || adjustedLifespan.defaultYears;
+                                            const agePercentage = Math.min((age / expectedLifespan) * 100, 150); // Cap display at 150%
+                                            const isOverdue = age > expectedLifespan;
+                                            
+                                            return (
+                                              <div className="relative">
+                                                {/* Background bar representing total expected lifespan */}
+                                                <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                                                  {/* Age indicator bar */}
+                                                  <div
+                                                    className={`h-full transition-all duration-300 ${
+                                                      isOverdue 
+                                                        ? 'bg-red-500 dark:bg-red-600' 
+                                                        : 'bg-blue-500 dark:bg-blue-600'
+                                                    }`}
+                                                    style={{ width: `${agePercentage}%` }}
+                                                  />
+                                                </div>
+                                                {isOverdue && (
+                                                  <p className="text-xs text-red-600 dark:text-red-400 mt-1">
+                                                    ⚠️ Exceeds expected lifespan by {age - expectedLifespan} years
+                                                  </p>
+                                                )}
+                                              </div>
+                                            );
+                                          })()}
+                                        </div>
+
                                         <div className="mt-3 grid grid-cols-2 gap-4">
                                           {/* Install Year Section */}
                                           <div className="space-y-2">
                                             <div className="flex items-center justify-between text-xs">
-                                              <span className="font-medium">Install Year: {eq.installYear}</span>
-                                              <span className="font-medium text-blue-600 dark:text-blue-400">{age}y old</span>
+                                              <span className="font-medium">Install Year</span>
                                             </div>
                                             <Slider
                                               value={[eq.installYear]}
@@ -788,12 +824,15 @@ export default function EquipmentManagementModal({
                                               className="w-full"
                                               data-testid={`slider-year-${item.type}`}
                                             />
+                                            <div className="text-xs text-muted-foreground">
+                                              Year: {eq.installYear}
+                                            </div>
                                           </div>
                                           
                                           {/* Lifespan Section */}
                                           <div className="space-y-2">
                                             <div className="flex items-center justify-between text-xs">
-                                              <span className="font-medium">Lifespan (years)</span>
+                                              <span className="font-medium">Expected Lifespan</span>
                                               <span className="text-muted-foreground">Default: {adjustedLifespan.defaultYears}y</span>
                                             </div>
                                             <div className="flex items-center gap-2">
@@ -824,7 +863,7 @@ export default function EquipmentManagementModal({
                                               )}
                                             </div>
                                             <div className="text-xs text-muted-foreground">
-                                              Suggested range: {adjustedLifespan.range.min}-{adjustedLifespan.range.max}y
+                                              Range: {adjustedLifespan.range.min}-{adjustedLifespan.range.max}y
                                             </div>
                                           </div>
                                         </div>
