@@ -6847,10 +6847,15 @@ Consider:
       const userId = req.user.claims.sub;
       const { reason } = req.body;
       
+      console.log('📅 Request different time:', { proposalId, userId, reason });
+      
       const proposal = await storage.getAppointmentProposal(proposalId);
       if (!proposal) {
+        console.log('❌ Proposal not found:', proposalId);
         return res.status(404).json({ message: "Proposal not found" });
       }
+      
+      console.log('✅ Found proposal:', proposal.id, 'status:', proposal.status);
 
       const smartCase = await storage.getSmartCase(proposal.caseId);
       if (!smartCase) {
@@ -6868,17 +6873,22 @@ Consider:
       }
 
       // Update proposal status to 'countered'
+      console.log('🔄 Updating proposal to countered status...');
       await storage.updateAppointmentProposal(proposalId, {
         status: 'countered',
         tenantCounterReason: reason || 'Tenant requested a different time'
       });
+      console.log('✅ Proposal updated');
 
       // Reset case back to 'Assigned' so contractor can submit a new proposal
+      console.log('🔄 Resetting case to Assigned status...');
       await storage.updateSmartCase(smartCase.id, {
         status: 'Assigned'
       });
+      console.log('✅ Case updated');
 
       // Notify contractor that tenant requested a different time
+      console.log('📧 Sending notification to contractor...');
       const { notificationService } = await import('./notificationService');
       const contractor = await storage.getContractor(proposal.contractorId);
       const property = await storage.getProperty(smartCase.propertyId);
@@ -6895,7 +6905,9 @@ Consider:
         caseId: smartCase.id,
         orgId: smartCase.orgId
       }, proposal.contractorId, smartCase.orgId);
+      console.log('✅ Notification sent');
 
+      console.log('✨ Request different time completed successfully');
       res.json({ 
         success: true, 
         message: "Request sent successfully. The contractor will propose a different time."
