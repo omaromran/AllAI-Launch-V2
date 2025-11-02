@@ -3490,7 +3490,7 @@ function ProposalCard({
                 
                 <div className="flex gap-2">
                   <Button
-                    onClick={() => onSelectSlot(proposal.id)}
+                    onClick={() => onSelectSlot(proposal.slots[0].id)}
                     className="flex-1 bg-green-600 hover:bg-green-700"
                     data-testid={`button-approve-time-${proposalIndex}`}
                   >
