@@ -75,6 +75,7 @@ export default function CaseTimePicker({
   const { data: suggestion, isLoading: suggestionLoading } = useQuery<SmartSuggestion>({
     queryKey: ["/api/cases", caseId, "suggest-times", contractorId],
     queryFn: async () => {
+      console.log("🔮 Fetching AI suggestions for contractor:", contractorId);
       if (!contractorId) return null;
       return await apiRequest("POST", `/api/cases/${caseId}/suggest-times`, {
         contractorId,
@@ -85,12 +86,18 @@ export default function CaseTimePicker({
   });
 
   // Fetch contractor's appointments
-  const { data: appointments = [] } = useQuery({
+  const { data: appointments = [], isLoading: appointmentsLoading, error: appointmentsError } = useQuery({
     queryKey: ["/api/contractors", contractorId, "appointments"],
     queryFn: async () => {
-      return await apiRequest("GET", `/api/contractors/${contractorId}/appointments`);
-    }
+      console.log("📅 Fetching appointments for contractor:", contractorId);
+      const result = await apiRequest("GET", `/api/contractors/${contractorId}/appointments`);
+      console.log("✅ Got appointments:", result?.length || 0, "items");
+      return result;
+    },
+    enabled: !!contractorId
   });
+  
+  console.log("📊 CaseTimePicker state - contractorId:", contractorId, "appointments:", appointments?.length, "loading:", appointmentsLoading, "error:", appointmentsError);
 
   // Set suggested time as default
   useEffect(() => {

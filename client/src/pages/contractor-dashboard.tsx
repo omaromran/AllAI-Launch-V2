@@ -278,8 +278,6 @@ export default function ContractorDashboard() {
     queryKey: ['/api/contractors/me'],
     enabled: !!user
   });
-  
-  console.log("🏗️ Contractor object:", contractor);
 
   const { data: assignedCases = [], isLoading: casesLoading } = useQuery<ContractorCase[]>({
     queryKey: ['/api/contractor/cases'],
@@ -863,16 +861,13 @@ export default function ContractorDashboard() {
             </div>
 
             {proposingCase && contractor && (
-              <>
-                {console.log("📊 Passing to CaseTimePicker - contractor object:", contractor, "contractor.id:", contractor.id, "contractor.userId:", contractor.userId)}
-                <CaseTimePicker
-                  caseId={proposingCase.id}
-                  contractorId={contractor.id}
-                  estimatedDurationMinutes={aiGuidance?.duration?.estimatedMinutes || 120}
-                  priority={proposingCase.priority}
-                  onScheduled={(slot) => setProposedSlot(slot)}
-                />
-              </>
+              <CaseTimePicker
+                caseId={proposingCase.id}
+                contractorId={contractor.id}
+                estimatedDurationMinutes={aiGuidance?.duration?.estimatedMinutes || 120}
+                priority={proposingCase.priority}
+                onScheduled={(slot) => setProposedSlot(slot)}
+              />
             )}
           </div>
           <DialogFooter>
