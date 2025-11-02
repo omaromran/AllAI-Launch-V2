@@ -773,52 +773,69 @@ export default function EquipmentManagementModal({
                                     {eq?.selected && (
                                       <>
                                         <div className="mt-3 grid grid-cols-2 gap-4">
-                                          {/* Install Year Section with Age Progress */}
+                                          {/* Age Slider with Lifespan Visualization */}
                                           <div className="space-y-2">
                                             <div className="flex items-center justify-between text-xs">
-                                              <span className="font-medium">Install Year: {eq.installYear}</span>
-                                              <span className="font-medium text-blue-600 dark:text-blue-400">{age}y old</span>
+                                              <span className="font-medium">Equipment Age: {age} years</span>
+                                              <span className="text-muted-foreground">Installed: {eq.installYear}</span>
                                             </div>
                                             {(() => {
                                               const expectedLifespan = eq.customLifespan || adjustedLifespan.defaultYears;
-                                              const agePercentage = Math.min((age / expectedLifespan) * 100, 100);
+                                              const maxAge = Math.max(expectedLifespan * 1.5, age + 5, 80); // Max slider range
+                                              const lifespanMarkPosition = (expectedLifespan / maxAge) * 100;
+                                              const agePercentage = (age / maxAge) * 100;
                                               const isOverdue = age > expectedLifespan;
                                               
                                               return (
                                                 <>
-                                                  {/* Combined slider with age progress visualization in track */}
+                                                  {/* Age slider with visual lifespan marker */}
                                                   <div className="relative w-full">
-                                                    {/* Custom styled slider with age progress */}
                                                     <div className="relative flex w-full touch-none select-none items-center">
-                                                      {/* Background track with age visualization */}
+                                                      {/* Background track */}
                                                       <div className="relative h-2 w-full rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700">
-                                                        {/* Age progress fill - fills from RIGHT to show older equipment has more fill */}
+                                                        {/* Blue fill up to expected lifespan */}
                                                         <div
-                                                          className={`absolute h-full right-0 transition-all duration-300 ${
-                                                            isOverdue 
-                                                              ? 'bg-red-500 dark:bg-red-600' 
-                                                              : 'bg-blue-500 dark:bg-blue-600'
-                                                          }`}
-                                                          style={{ width: `${agePercentage}%` }}
+                                                          className="absolute h-full left-0 bg-blue-500 dark:bg-blue-600 transition-all duration-300"
+                                                          style={{ width: `${Math.min(agePercentage, lifespanMarkPosition)}%` }}
+                                                        />
+                                                        {/* Red fill beyond expected lifespan */}
+                                                        {isOverdue && (
+                                                          <div
+                                                            className="absolute h-full bg-red-500 dark:bg-red-600 transition-all duration-300"
+                                                            style={{ 
+                                                              left: `${lifespanMarkPosition}%`,
+                                                              width: `${agePercentage - lifespanMarkPosition}%` 
+                                                            }}
+                                                          />
+                                                        )}
+                                                        {/* Expected lifespan marker line */}
+                                                        <div
+                                                          className="absolute h-full w-0.5 bg-gray-800 dark:bg-gray-300 z-10"
+                                                          style={{ left: `${lifespanMarkPosition}%` }}
                                                         />
                                                       </div>
                                                       {/* Actual slider overlaid */}
                                                       <div className="absolute inset-0">
                                                         <Slider
-                                                          value={[eq.installYear]}
-                                                          onValueChange={(value) => updateInstallYear(item.type, value[0])}
-                                                          min={1980}
-                                                          max={currentYear}
+                                                          value={[age]}
+                                                          onValueChange={(value) => updateInstallYear(item.type, currentYear - value[0])}
+                                                          min={0}
+                                                          max={maxAge}
                                                           step={1}
-                                                          className="w-full [&>span:first-child]:bg-transparent [&_[role=slider]]:z-10"
+                                                          className="w-full [&>span:first-child]:bg-transparent [&_[role=slider]]:z-20"
                                                           data-testid={`slider-year-${item.type}`}
                                                         />
                                                       </div>
                                                     </div>
                                                   </div>
+                                                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                                    <span>0y (new)</span>
+                                                    <span>Expected: {expectedLifespan}y</span>
+                                                    <span>{Math.round(maxAge)}y (max)</span>
+                                                  </div>
                                                   {isOverdue && (
-                                                    <p className="text-xs text-red-600 dark:text-red-400 mt-1">
-                                                      ⚠️ {age - expectedLifespan}y overdue
+                                                    <p className="text-xs text-red-600 dark:text-red-400">
+                                                      ⚠️ {age - expectedLifespan}y beyond expected lifespan
                                                     </p>
                                                   )}
                                                 </>
